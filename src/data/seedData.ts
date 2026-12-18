@@ -1,11 +1,13 @@
 import type { AgriProject, Article, Product } from '../types';
 
-export const IMG_HERO = '/src/assets/images/agrinex_hero_chtouka_1797509680603.jpg';
-export const IMG_IRRIGATION = '/src/assets/images/agrinex_irrigation_tech_1797509681316.jpg';
-export const IMG_FERTILIZER = '/src/assets/images/agrinex_fertilizer_seeds_1797509682127.jpg';
-export const IMG_LOGISTICS = '/src/assets/images/agrinex_agritech_logistics_1797509682992.jpg';
-export const IMG_ADVISOR = '/src/assets/images/agrinex_advisor_portrait_1797509682105.jpg';
-export const IMG_GREENHOUSE = '/src/assets/images/agrinex_case_study_greenhouse_1797509683240.jpg';
+const ASSET_BASE = import.meta.env.BASE_URL;
+
+export const IMG_HERO = `${ASSET_BASE}src/assets/images/agrinex_hero_chtouka_1797509680603.jpg`;
+export const IMG_IRRIGATION = `${ASSET_BASE}src/assets/images/agrinex_irrigation_tech_1797509681316.jpg`;
+export const IMG_FERTILIZER = `${ASSET_BASE}src/assets/images/agrinex_fertilizer_seeds_1797509682127.jpg`;
+export const IMG_LOGISTICS = `${ASSET_BASE}src/assets/images/agrinex_agritech_logistics_1797509682992.jpg`;
+export const IMG_ADVISOR = `${ASSET_BASE}src/assets/images/agrinex_advisor_portrait_1797509682105.jpg`;
+export const IMG_GREENHOUSE = `${ASSET_BASE}src/assets/images/agrinex_case_study_greenhouse_1797509683240.jpg`;
 
 export const LOCATIONS = [
   'Toutes les zones',
