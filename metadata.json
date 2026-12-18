@@ -1,0 +1,6 @@
+{
+  "name": "AGRINEX",
+  "description": "AGRINEX — Easy to Invest. Safe to Grow. B2B agricultural investment, third-party legal & technical traceability, and agritech marketplace centered in Biougra, Chtouka-Ait Baha, Morocco.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

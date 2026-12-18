@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "AGRINEX stakeholder profile supporting investor, commercial, technician, labor agency, transporter, and custom roles with isolated PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "profileType": { "type": "string", "enum": ["investor", "commercial", "technician", "labor_agency", "transporter", "custom"] },
+        "role": { "type": "string", "maxLength": 60 },
+        "entityType": { "type": "string", "enum": ["physique", "morale"] },
+        "companyName": { "type": "string", "maxLength": 140 },
+        "idDocumentNumber": { "type": "string", "maxLength": 80 },
+        "budgetRange": { "type": "string", "maxLength": 80 },
+        "seeking": { "type": "string", "maxLength": 1000 },
+        "profession": { "type": "string", "maxLength": 140 },
+        "serviceOffered": { "type": "string", "maxLength": 1000 },
+        "specialty": { "type": "string", "maxLength": 180 },
+        "workerCount": { "type": "string", "maxLength": 80 },
+        "vehicleType": { "type": "string", "maxLength": 80 },
+        "vehiclePlate": { "type": "string", "maxLength": 60 },
+        "driverLicenseNumber": { "type": "string", "maxLength": 60 },
+        "carteGriseRef": { "type": "string", "maxLength": 200 },
+        "licenseRef": { "type": "string", "maxLength": 200 },
+        "availabilityHours": { "type": "string", "maxLength": 140 },
+        "serviceZones": { "type": "string", "maxLength": 240 },
+        "country": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "customFields": { "type": "object" },
+        "verified": { "type": "boolean" },
+        "isAdmin": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "profileType", "verified", "isAdmin", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "AGRINEX B2B marketplace catalog item (physical inputs/equipment, digital feasibility studies, or recurring trust subscriptions).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "titleFr": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "titleEn": { "type": "string", "maxLength": 180 },
+        "descriptionFr": { "type": "string", "maxLength": 2000 },
+        "descriptionEn": { "type": "string", "maxLength": 2000 },
+        "productType": { "type": "string", "enum": ["physical", "digital", "subscription"] },
+        "category": { "type": "string", "enum": ["engrais", "semences", "irrigation", "transport", "etudes", "abonnements"] },
+        "location": { "type": "string", "maxLength": 120 },
+        "priceMad": { "type": "number" },
+        "stock": { "type": "integer" },
+        "sizes": { "type": "array" },
+        "colors": { "type": "array" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "titleFr", "productType", "category", "location", "priceMad", "stock", "createdAt", "updatedAt"]
+    },
+    "AgriProject": {
+      "title": "AgriProject",
+      "description": "Audited agricultural investment opportunity geolocated in Biougra and Chtouka-Ait Baha.",
+      "type": "object",
+      "properties": {
+        "titleFr": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "titleEn": { "type": "string", "maxLength": 180 },
+        "summaryFr": { "type": "string", "maxLength": 2000 },
+        "summaryEn": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 100 },
+        "location": { "type": "string", "maxLength": 120 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "minBudgetMad": { "type": "number" },
+        "projectedRoi": { "type": "string", "maxLength": 80 },
+        "hectares": { "type": "string", "maxLength": 60 },
+        "auditStatus": { "type": "string", "enum": ["audited", "in_review"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleFr", "category", "location", "lat", "lng", "minBudgetMad", "auditStatus", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Agritech and investment editorial insight article.",
+      "type": "object",
+      "properties": {
+        "titleFr": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "titleEn": { "type": "string", "maxLength": 200 },
+        "excerptFr": { "type": "string", "maxLength": 500 },
+        "excerptEn": { "type": "string", "maxLength": 500 },
+        "contentFr": { "type": "string", "maxLength": 10000 },
+        "contentEn": { "type": "string", "maxLength": 10000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "readTime": { "type": "string", "maxLength": 30 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "publishedAt": { "type": "string", "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["titleFr", "contentFr", "category", "publishedAt", "createdAt", "updatedAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Cash on Delivery e-commerce order owned by an authenticated verified user.",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 60 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "maxLength": 140 },
+        "customerEmail": { "type": "string", "maxLength": 160 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "city": { "type": "string", "maxLength": 80 },
+        "paymentMethod": { "type": "string", "enum": ["cash_on_delivery"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "shipped", "delivered", "cancelled"] },
+        "totalMad": { "type": "number" },
+        "items": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderNumber", "userId", "customerName", "customerEmail", "customerPhone", "deliveryAddress", "city", "paymentMethod", "status", "totalMad", "items", "createdAt", "updatedAt"]
+    },
+    "MeetingRecord": {
+      "title": "MeetingRecord",
+      "description": "Tripartite meeting request involving requester, AGRINEX advisor, and chosen counterparty.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "maxLength": 140 },
+        "requesterEmail": { "type": "string", "maxLength": 160 },
+        "requesterPhone": { "type": "string", "maxLength": 40 },
+        "requesterProfile": { "type": "string", "enum": ["investor", "commercial", "technician", "labor_agency", "transporter", "custom"] },
+        "targetParty": { "type": "string", "maxLength": 200 },
+        "transactionType": { "type": "string", "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 120 },
+        "meetingDate": { "type": "string", "maxLength": 30 },
+        "meetingTime": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["scheduled", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "requesterName", "requesterEmail", "requesterProfile", "targetParty", "transactionType", "location", "meetingDate", "meetingTime", "status", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Contact inquiry submitted by a verified user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "maxLength": 180 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "email", "subject", "message", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Verified stakeholder dossiers with strict owner/admin read isolation."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable agricultural marketplace catalog; admin-only writes."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/AgriProject" },
+      "description": "Publicly readable geolocated Biougra & Chtouka projects; admin-only writes."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Publicly readable agritech blog insights; admin-only writes."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Cash on Delivery orders scoped to owning userId and admin."
+    },
+    "/meetings/{meetingId}": {
+      "schema": { "$ref": "#/entities/MeetingRecord" },
+      "description": "Tripartite meeting requests scoped to owning userId and admin."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "Contact inquiries scoped to owning user creation and admin reading."
+    }
+  }
+}
