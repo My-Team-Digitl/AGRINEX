@@ -140,8 +140,18 @@ CREATE TABLE IF NOT EXISTS leads (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS backup_log (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  performed_by TEXT,
+  performed_by_email TEXT,
+  scope TEXT NOT NULL DEFAULT 'full_csv',
+  counts JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id);
 CREATE INDEX IF NOT EXISTS idx_meetings_user_id ON meetings (user_id);
 CREATE INDEX IF NOT EXISTS idx_leads_user_id ON leads (user_id);
 CREATE INDEX IF NOT EXISTS idx_products_category ON products (category);
 CREATE INDEX IF NOT EXISTS idx_projects_location ON projects (location);
+CREATE INDEX IF NOT EXISTS idx_backup_log_created_at ON backup_log (created_at DESC);

@@ -474,10 +474,11 @@ export function CartDrawerModal({
     setSubmitting(true);
     try {
       const orderNum = `AGX-${Date.now().toString().slice(-6)}`;
+      const accountEmail = user.email;
       const payload = {
         orderNumber: orderNum,
         customerName: name.trim(),
-        customerEmail: email.trim(),
+        customerEmail: accountEmail,
         customerPhone: phone.trim(),
         deliveryAddress: address.trim(),
         city: city.trim(),
@@ -498,7 +499,7 @@ export function CartDrawerModal({
       const finalOrder = await api.orders.create(payload);
       const receipt = await dispatchTransactionalEmail(
         'order_confirmation',
-        email.trim(),
+        finalOrder.customerEmail || accountEmail,
         `Confirmation Commande ${orderNum} — AGRINEX`,
         `Commande COD de ${totalMad.toLocaleString('fr-FR')} MAD pour ${name.trim()} (${city.trim()}).`,
         { orderNumber: orderNum, totalMad }
@@ -693,10 +694,22 @@ export function CartDrawerModal({
                   <input
                     type="email"
                     required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    value={user?.email || email}
+                    onChange={(e) => {
+                      if (!user) setEmail(e.target.value);
+                    }}
+                    readOnly={Boolean(user)}
+                    title={
+                      user
+                        ? lang === 'fr'
+                          ? 'Email de votre compte AGRINEX (non modifiable)'
+                          : 'Your AGRINEX account email (read-only)'
+                        : undefined
+                    }
                     placeholder="Email"
-                    className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
+                    className={`w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm ${
+                      user ? 'bg-[#F8F7F2] text-[#0D2537]/70 cursor-not-allowed' : ''
+                    }`}
                   />
                   <input
                     type="tel"

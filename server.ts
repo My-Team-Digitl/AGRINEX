@@ -711,7 +711,7 @@ async function startServer() {
           orderNumber,
           user.uid,
           str(b.customerName, 140),
-          str(b.customerEmail, 160, user.email),
+          user.email,
           str(b.customerPhone, 40),
           str(b.deliveryAddress, 300),
           str(b.city, 80),
@@ -759,7 +759,7 @@ async function startServer() {
           id,
           user.uid,
           str(b.requesterName, 140, user.full_name),
-          str(b.requesterEmail, 160, user.email),
+          user.email,
           str(b.requesterPhone, 40),
           requesterProfile,
           str(b.targetParty, 200),
@@ -802,7 +802,7 @@ async function startServer() {
           `lead_${crypto.randomUUID()}`,
           user.uid,
           str(b.name, 140, user.full_name),
-          str(b.email, 160, user.email),
+          user.email,
           str(b.phone, 40),
           str(b.subject, 180),
           str(b.message, 2000),
@@ -864,15 +864,128 @@ async function startServer() {
     '/api/admin/users/:uid',
     requireAdmin,
     asyncHandler(async (req, res) => {
-      if (typeof req.body?.verified !== 'boolean') {
-        return res.status(400).json({ error: 'verified boolean is required' });
+      const body = req.body ?? {};
+      const hasVerified = typeof body.verified === 'boolean';
+      const hasIsAdmin = typeof body.isAdmin === 'boolean';
+      if (!hasVerified && !hasIsAdmin) {
+        return res.status(400).json({ error: 'verified or isAdmin boolean is required' });
       }
+
+      const existing = await pool.query<DbUser>('SELECT * FROM users WHERE uid = $1', [
+        req.params.uid,
+      ]);
+      const target = existing.rows[0];
+      if (!target) return res.status(404).json({ error: 'User not found' });
+
+      if (hasIsAdmin) {
+        const targetEmail = target.email.toLowerCase();
+        const protectedEmails = new Set([
+          PRIMARY_ADMIN_EMAIL.toLowerCase(),
+          RESERVE_ADMIN_EMAIL.toLowerCase(),
+        ]);
+        if (protectedEmails.has(targetEmail) && body.isAdmin === false) {
+          return res
+            .status(400)
+            .json({ error: 'Primary and reserve admin accounts cannot be demoted.' });
+        }
+        const actor = getAuthUser(req)!;
+        if (actor.uid === target.uid && body.isAdmin === false) {
+          return res.status(400).json({ error: 'You cannot remove your own admin access.' });
+        }
+      }
+
       const result = await pool.query<DbUser>(
-        'UPDATE users SET verified = $2, updated_at = NOW() WHERE uid = $1 RETURNING *',
-        [req.params.uid, req.body.verified]
+        `UPDATE users SET
+           verified = COALESCE($2, verified),
+           is_admin = COALESCE($3, is_admin),
+           updated_at = NOW()
+         WHERE uid = $1 RETURNING *`,
+        [
+          req.params.uid,
+          hasVerified ? body.verified : null,
+          hasIsAdmin ? body.isAdmin : null,
+        ]
       );
-      if (!result.rows[0]) return res.status(404).json({ error: 'User not found' });
       res.json({ user: profileFromRow(result.rows[0]) });
+    })
+  );
+
+  // ---------- Monthly backup reminders ----------
+
+  async function getBackupStatus() {
+    const result = await pool.query(
+      'SELECT * FROM backup_log ORDER BY created_at DESC LIMIT 12'
+    );
+    const history = result.rows.map((row) => ({
+      id: row.id,
+      performedBy: row.performed_by || null,
+      performedByEmail: row.performed_by_email || null,
+      scope: row.scope,
+      counts: row.counts && typeof row.counts === 'object' ? row.counts : {},
+      createdAt: row.created_at,
+    }));
+    const last = history[0] || null;
+    const now = new Date();
+    let dueAt = now.toISOString();
+    let daysSinceLastBackup: number | null = null;
+    if (last) {
+      const lastDate = new Date(last.createdAt);
+      daysSinceLastBackup = Math.floor((now.getTime() - lastDate.getTime()) / 86400000);
+      const next = new Date(lastDate);
+      next.setMonth(next.getMonth() + 1);
+      dueAt = next.toISOString();
+    }
+    return {
+      lastBackupAt: last ? last.createdAt : null,
+      dueAt,
+      isDue: !last || now.getTime() >= new Date(dueAt).getTime(),
+      daysSinceLastBackup,
+      history,
+    };
+  }
+
+  app.get(
+    '/api/admin/backups/status',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      res.json({ status: await getBackupStatus() });
+    })
+  );
+
+  app.post(
+    '/api/admin/backups',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const actor = getAuthUser(req)!;
+      const b = req.body ?? {};
+      const scope = str(b.scope, 40, 'full_csv') || 'full_csv';
+      const rawCounts = b.counts;
+      const counts: Record<string, number> = {};
+      if (rawCounts && typeof rawCounts === 'object' && !Array.isArray(rawCounts)) {
+        for (const [key, value] of Object.entries(rawCounts)) {
+          const n = Number(value);
+          if (Number.isFinite(n) && n >= 0) counts[str(key, 40)] = Math.round(n);
+        }
+      }
+      const id = `bkp_${crypto.randomUUID()}`;
+      const inserted = await pool.query(
+        `INSERT INTO backup_log (id, performed_by, performed_by_email, scope, counts, created_at)
+         VALUES ($1,$2,$3,$4,$5,NOW())
+         RETURNING *`,
+        [id, actor.uid, actor.email, scope, JSON.stringify(counts)]
+      );
+      const row = inserted.rows[0];
+      res.status(201).json({
+        backup: {
+          id: row.id,
+          performedBy: row.performed_by || null,
+          performedByEmail: row.performed_by_email || null,
+          scope: row.scope,
+          counts: row.counts && typeof row.counts === 'object' ? row.counts : {},
+          createdAt: row.created_at,
+        },
+        status: await getBackupStatus(),
+      });
     })
   );
 
@@ -959,10 +1072,10 @@ async function startServer() {
     if (webhookUrl && isSafeWebhookUrl(webhookUrl)) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 4000);
+        const timer = setTimeout(() => controller.abort(), 8000);
         const resp = await fetch(webhookUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
           body: JSON.stringify({
             receiptId,
             type: safeType,
@@ -972,6 +1085,9 @@ async function startServer() {
             summary: safeSummary,
             payload: typeof payload === 'object' && payload !== null ? payload : {},
             sentAt: new Date().toISOString(),
+            // FormSubmit-compatible fields (ignored by other webhook providers)
+            _subject: `[AGRINEX] ${safeSubject}`,
+            _captcha: 'false',
           }),
           signal: controller.signal,
         });

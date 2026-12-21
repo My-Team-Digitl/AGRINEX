@@ -18,6 +18,23 @@ export interface AuthUser {
   isAdmin: boolean;
 }
 
+export interface BackupRecord {
+  id: string;
+  performedBy: string | null;
+  performedByEmail: string | null;
+  scope: string;
+  counts: Record<string, number>;
+  createdAt: string;
+}
+
+export interface BackupStatus {
+  lastBackupAt: string | null;
+  dueAt: string;
+  isDue: boolean;
+  daysSinceLastBackup: number | null;
+  history: BackupRecord[];
+}
+
 const TOKEN_KEY = 'agrinex_token';
 
 export function getStoredToken(): string | null {
@@ -187,10 +204,29 @@ export const api = {
       const data = await request<{ users: UserProfile[] }>('/api/admin/users');
       return data.users;
     },
+    async backupStatus(): Promise<BackupStatus> {
+      const data = await request<{ status: BackupStatus }>('/api/admin/backups/status');
+      return data.status;
+    },
+    async recordBackup(
+      payload: { scope?: string; counts?: Record<string, number> } = {}
+    ): Promise<{ backup: BackupRecord; status: BackupStatus }> {
+      return request('/api/admin/backups', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    },
     async setUserVerified(uid: string, verified: boolean): Promise<UserProfile> {
       const data = await request<{ user: UserProfile }>(`/api/admin/users/${uid}`, {
         method: 'PATCH',
         body: JSON.stringify({ verified }),
+      });
+      return data.user;
+    },
+    async setUserAdmin(uid: string, isAdmin: boolean): Promise<UserProfile> {
+      const data = await request<{ user: UserProfile }>(`/api/admin/users/${uid}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isAdmin }),
       });
       return data.user;
     },

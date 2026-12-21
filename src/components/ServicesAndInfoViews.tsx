@@ -79,7 +79,7 @@ export function ServicesView({
         id: `mtg_${Date.now()}`,
         userId: user?.uid || 'guest',
         requesterName: requesterName.trim(),
-        requesterEmail: requesterEmail.trim(),
+        requesterEmail: user?.email || requesterEmail.trim(),
         requesterPhone: requesterPhone.trim(),
         requesterProfile,
         targetParty: targetParty.trim(),
@@ -94,7 +94,7 @@ export function ServicesView({
       if (user && user.emailVerified) {
         record = await api.meetings.create({
           requesterName: record.requesterName,
-          requesterEmail: record.requesterEmail,
+          requesterEmail: user.email,
           requesterPhone: record.requesterPhone,
           requesterProfile: record.requesterProfile,
           targetParty: record.targetParty,
@@ -108,7 +108,7 @@ export function ServicesView({
 
       const emailRes = await dispatchTransactionalEmail(
         'meeting_tripartite',
-        requesterEmail.trim(),
+        record.requesterEmail || user?.email || requesterEmail.trim(),
         `Réunion Tripartite AGRINEX — ${transactionType} (${meetingDate})`,
         `Demande de réunion tripartite entre ${requesterName.trim()}, AGRINEX et ${targetParty.trim()} à ${location} le ${meetingDate} à ${meetingTime}.`,
         { targetParty, transactionType, location, meetingDate, meetingTime }
@@ -288,10 +288,22 @@ export function ServicesView({
                 <input
                   type="email"
                   required
-                  value={requesterEmail}
-                  onChange={(e) => setRequesterEmail(e.target.value)}
+                  value={user?.email || requesterEmail}
+                  onChange={(e) => {
+                    if (!user) setRequesterEmail(e.target.value);
+                  }}
+                  readOnly={Boolean(user)}
+                  title={
+                    user
+                      ? lang === 'fr'
+                        ? 'Email de votre compte AGRINEX (non modifiable)'
+                        : 'Your AGRINEX account email (read-only)'
+                      : undefined
+                  }
                   placeholder="Email professionnel *"
-                  className="px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+                  className={`px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm ${
+                    user ? 'text-[#0D2537]/70 cursor-not-allowed' : ''
+                  }`}
                 />
                 <input
                   type="tel"
@@ -730,10 +742,11 @@ export function ContactView({ lang, user }: { lang: Language; user: AuthUser | n
     e.preventDefault();
     setSending(true);
     try {
+      const contactEmail = user?.email || email.trim();
       if (user && user.emailVerified) {
         await api.leads.create({
           name: name.trim(),
-          email: email.trim(),
+          email: contactEmail,
           phone: phone.trim(),
           subject: subject.trim(),
           message: message.trim(),
@@ -742,7 +755,7 @@ export function ContactView({ lang, user }: { lang: Language; user: AuthUser | n
 
       const res = await dispatchTransactionalEmail(
         'contact_inquiry',
-        email.trim(),
+        contactEmail,
         `Contact AGRINEX — ${subject.trim()}`,
         `Message de ${name.trim()} (${phone.trim()}): ${message.trim()}`,
         { name, phone, subject }
@@ -842,10 +855,22 @@ export function ContactView({ lang, user }: { lang: Language; user: AuthUser | n
               <input
                 type="email"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={user?.email || email}
+                onChange={(e) => {
+                  if (!user) setEmail(e.target.value);
+                }}
+                readOnly={Boolean(user)}
+                title={
+                  user
+                    ? lang === 'fr'
+                      ? 'Email de votre compte AGRINEX (non modifiable)'
+                      : 'Your AGRINEX account email (read-only)'
+                    : undefined
+                }
                 placeholder="Email *"
-                className="px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+                className={`px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm ${
+                  user ? 'text-[#0D2537]/70 cursor-not-allowed' : ''
+                }`}
               />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

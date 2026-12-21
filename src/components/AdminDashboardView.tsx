@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  CalendarClock,
   CheckCircle2,
   Database,
   Download,
@@ -21,7 +23,7 @@ import type {
   ProductType,
   UserProfile,
 } from '../types';
-import { ADMIN_EMAIL, RESERVE_ADMIN_EMAIL, api, type AuthUser } from '../api';
+import { ADMIN_EMAIL, RESERVE_ADMIN_EMAIL, api, type AuthUser, type BackupStatus } from '../api';
 import {
   IMG_FERTILIZER,
   IMG_GREENHOUSE,
@@ -63,6 +65,7 @@ export function AdminDashboardView({
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
 
   // Product Form State
   const [editProdId, setEditProdId] = useState<string | null>(null);
@@ -109,14 +112,16 @@ export function AdminDashboardView({
     if (!isAuthorizedAdmin) return;
     const fetchOps = async () => {
       try {
-        const [ordersData, meetingsData, usersData] = await Promise.all([
+        const [ordersData, meetingsData, usersData, backup] = await Promise.all([
           api.admin.listOrders(),
           api.admin.listMeetings(),
           api.admin.listUsers(),
+          api.admin.backupStatus(),
         ]);
         setOrders(ordersData);
         setMeetings(meetingsData);
         setMembers(usersData);
+        setBackupStatus(backup);
       } catch (err) {
         console.error('Admin fetch warning:', err);
       }
@@ -329,6 +334,161 @@ export function AdminDashboardView({
     );
   };
 
+  const handleToggleCoAdmin = async (member: UserProfile) => {
+    setStatusMsg(null);
+    try {
+      const updated = await api.admin.setUserAdmin(member.uid, !member.isAdmin);
+      setMembers((prev) => prev.map((m) => (m.uid === member.uid ? updated : m)));
+      setStatusMsg(
+        updated.isAdmin
+          ? `${updated.fullName || updated.email} est maintenant co-admin.`
+          : `${updated.fullName || updated.email} n'est plus co-admin.`
+      );
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du rôle admin');
+    }
+  };
+
+  const isProtectedAdminEmail = (email: string) => {
+    const lower = email.toLowerCase();
+    return lower === ADMIN_EMAIL.toLowerCase() || lower === RESERVE_ADMIN_EMAIL.toLowerCase();
+  };
+
+  const formatBackupDate = (iso: string) =>
+    new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  const handleFullBackup = async () => {
+    setStatusMsg(null);
+    try {
+      const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+      exportRowsToCsv(
+        'agrinex-backup-produits.csv',
+        ['id', 'titleFr', 'titleEn', 'category', 'location', 'priceMad', 'stock', 'productType', 'featured'],
+        products.map((p) => [
+          p.id,
+          p.titleFr,
+          p.titleEn || '',
+          p.category,
+          p.location,
+          p.priceMad,
+          p.stock,
+          p.productType,
+          p.featured,
+        ])
+      );
+      await delay(150);
+
+      exportRowsToCsv(
+        'agrinex-backup-projets.csv',
+        ['id', 'titleFr', 'titleEn', 'category', 'location', 'lat', 'lng', 'minBudgetMad', 'projectedRoi', 'hectares', 'auditStatus'],
+        projects.map((p) => [
+          p.id,
+          p.titleFr,
+          p.titleEn || '',
+          p.category,
+          p.location,
+          p.lat,
+          p.lng,
+          p.minBudgetMad,
+          p.projectedRoi || '',
+          p.hectares || '',
+          p.auditStatus,
+        ])
+      );
+      await delay(150);
+
+      exportRowsToCsv(
+        'agrinex-backup-articles.csv',
+        ['id', 'titleFr', 'titleEn', 'category', 'readTime', 'publishedAt'],
+        articles.map((a) => [
+          a.id,
+          a.titleFr,
+          a.titleEn || '',
+          a.category,
+          a.readTime || '',
+          a.publishedAt || '',
+        ])
+      );
+      await delay(150);
+
+      exportRowsToCsv(
+        'agrinex-backup-commandes.csv',
+        ['orderNumber', 'customerName', 'customerEmail', 'customerPhone', 'city', 'totalMad', 'status'],
+        orders.map((o) => [
+          o.orderNumber,
+          o.customerName,
+          o.customerEmail,
+          o.customerPhone,
+          o.city,
+          o.totalMad,
+          o.status,
+        ])
+      );
+      await delay(150);
+
+      exportRowsToCsv(
+        'agrinex-backup-reunions.csv',
+        ['requesterName', 'requesterEmail', 'requesterPhone', 'requesterProfile', 'targetParty', 'transactionType', 'location', 'meetingDate', 'meetingTime', 'status'],
+        meetings.map((m) => [
+          m.requesterName,
+          m.requesterEmail,
+          m.requesterPhone || '',
+          m.requesterProfile,
+          m.targetParty,
+          m.transactionType,
+          m.location,
+          m.meetingDate,
+          m.meetingTime,
+          m.status,
+        ])
+      );
+      await delay(150);
+
+      exportRowsToCsv(
+        'agrinex-backup-membres.csv',
+        ['fullName', 'email', 'phone', 'profileType', 'city', 'country', 'verified', 'isAdmin'],
+        members.map((m) => [
+          m.fullName,
+          m.email,
+          m.phone || '',
+          m.profileType,
+          m.city || '',
+          m.country || '',
+          m.verified,
+          m.isAdmin,
+        ])
+      );
+      await delay(150);
+
+      const result = await api.admin.recordBackup({
+        scope: 'full_csv',
+        counts: {
+          products: products.length,
+          projects: projects.length,
+          articles: articles.length,
+          orders: orders.length,
+          meetings: meetings.length,
+          members: members.length,
+        },
+      });
+      setBackupStatus(result.status);
+      setStatusMsg(
+        lang === 'fr'
+          ? `Sauvegarde mensuelle enregistrée (6 fichiers CSV/Excel : produits, projets, articles, commandes, réunions, membres). Prochaine échéance : ${formatBackupDate(result.status.dueAt)}.`
+          : `Monthly backup recorded (6 CSV/Excel files: products, projects, articles, orders, meetings, members). Next due: ${formatBackupDate(result.status.dueAt)}.`
+      );
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde');
+    }
+  };
+
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="bg-[#0D2537] text-[#F8F7F2] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -350,6 +510,78 @@ export function AdminDashboardView({
           <span>Synchroniser catalogue initial → PostgreSQL</span>
         </button>
       </div>
+
+      {backupStatus && (
+        <div
+          className={`rounded-xl border p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+            backupStatus.isDue
+              ? 'bg-[#F2C94C]/20 border-[#C49A6C]'
+              : 'bg-white border-[#688B44]/40'
+          }`}
+        >
+          <div className="flex items-start gap-3">
+            {backupStatus.isDue ? (
+              <AlertTriangle className="w-5 h-5 text-[#9A6B1F] shrink-0 mt-0.5" />
+            ) : (
+              <CalendarClock className="w-5 h-5 text-[#688B44] shrink-0 mt-0.5" />
+            )}
+            <div className="space-y-1 text-xs">
+              <p className="font-bold text-[#0D2537] text-sm">
+                {backupStatus.isDue
+                  ? lang === 'fr'
+                    ? 'Rappel de sauvegarde mensuelle'
+                    : 'Monthly backup reminder'
+                  : lang === 'fr'
+                    ? 'Sauvegarde mensuelle à jour'
+                    : 'Monthly backup up to date'}
+              </p>
+              <p className="text-[#0D2537]/75">
+                {backupStatus.lastBackupAt
+                  ? lang === 'fr'
+                    ? `Dernière sauvegarde : ${formatBackupDate(backupStatus.lastBackupAt)}${
+                        backupStatus.daysSinceLastBackup !== null
+                          ? ` (il y a ${backupStatus.daysSinceLastBackup} jour${
+                              backupStatus.daysSinceLastBackup > 1 ? 's' : ''
+                            })`
+                          : ''
+                      }${
+                        backupStatus.history[0]?.performedByEmail
+                          ? ` · par ${backupStatus.history[0].performedByEmail}`
+                          : ''
+                      }. Prochaine échéance : ${formatBackupDate(backupStatus.dueAt)}.`
+                    : `Last backup: ${formatBackupDate(backupStatus.lastBackupAt)}${
+                        backupStatus.daysSinceLastBackup !== null
+                          ? ` (${backupStatus.daysSinceLastBackup} day${
+                              backupStatus.daysSinceLastBackup > 1 ? 's' : ''
+                            } ago)`
+                          : ''
+                      }. Next due: ${formatBackupDate(backupStatus.dueAt)}.`
+                  : lang === 'fr'
+                    ? 'Aucune sauvegarde enregistrée. Exportez le catalogue, les commandes, réunions et membres en CSV/Excel pour sécuriser vos données PostgreSQL.'
+                    : 'No backup recorded yet. Export catalog, orders, meetings and members to CSV/Excel to secure your PostgreSQL data.'}
+              </p>
+              {backupStatus.isDue && (
+                <p className="text-[#0D2537]/70">
+                  {lang === 'fr'
+                    ? 'Un export complet CSV/Excel (produits, projets, articles, commandes, réunions, membres) est recommandé chaque mois.'
+                    : 'A full CSV/Excel export (products, projects, articles, orders, meetings, members) is recommended every month.'}
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            onClick={() => void handleFullBackup()}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#688B44] text-white text-xs font-semibold hover:bg-[#688B44]/90 shrink-0"
+          >
+            <Download className="w-4 h-4" />
+            <span>
+              {lang === 'fr'
+                ? 'Sauvegarde complète CSV / Excel'
+                : 'Full CSV / Excel backup'}
+            </span>
+          </button>
+        </div>
+      )}
 
       {statusMsg && (
         <div className="p-3.5 rounded-lg bg-[#688B44]/15 border border-[#688B44]/40 text-xs font-medium text-[#0D2537] flex items-center gap-2">
@@ -881,6 +1113,7 @@ export function AdminDashboardView({
                   <th className="p-3.5">Email / Tél</th>
                   <th className="p-3.5">Zone</th>
                   <th className="p-3.5">Statut</th>
+                  <th className="p-3.5">Co-admin</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C49A6C]/20">
@@ -905,6 +1138,24 @@ export function AdminDashboardView({
                       >
                         {m.verified ? 'Vérifié' : 'Valider dossier'}
                       </button>
+                    </td>
+                    <td className="p-3.5">
+                      {isProtectedAdminEmail(m.email) ? (
+                        <span className="inline-flex px-2.5 py-1 rounded text-xs font-semibold bg-[#0D2537] text-[#F2C94C]">
+                          Admin protégé
+                        </span>
+                      ) : (
+                        <button
+                          onClick={() => void handleToggleCoAdmin(m)}
+                          className={`px-2.5 py-1 rounded text-xs font-semibold ${
+                            m.isAdmin
+                              ? 'bg-[#0D2537] text-white'
+                              : 'bg-[#F8F7F2] border border-[#C49A6C]/45 text-[#0D2537]'
+                          }`}
+                        >
+                          {m.isAdmin ? 'Retirer co-admin' : 'Promouvoir co-admin'}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
