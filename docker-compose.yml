@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agrinex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agrinex}
+      POSTGRES_DB: ${POSTGRES_DB:-agrinex}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - agrinex_pgdata:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrinex} -d ${POSTGRES_DB:-agrinex}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   agrinex:
     build:
       context: .
@@ -10,4 +28,13 @@ services:
     env_file:
       - path: .env
         required: false
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql://agrinex:agrinex@postgres:5432/agrinex}
+      AUTH_SECRET: ${AUTH_SECRET:-agrinex-dev-secret-change-in-production}
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  agrinex_pgdata:

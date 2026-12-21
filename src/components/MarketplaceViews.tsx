@@ -13,8 +13,8 @@ import {
   ShieldCheck,
   Mail,
 } from 'lucide-react';
-import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import type { User } from 'firebase/auth';
+import type { AuthUser } from '../api';
+import { api } from '../api';
 import type {
   CartItem,
   EmailReceipt,
@@ -25,7 +25,6 @@ import type {
 } from '../types';
 import { LOCATIONS } from '../data/seedData';
 import { tField } from '../utils/i18n';
-import { db, handleFirestoreError, OperationType } from '../firebase';
 import { dispatchTransactionalEmail, generateOrderInvoicePdf } from '../utils/exports';
 
 export function CatalogView({
@@ -441,7 +440,7 @@ export function CartDrawerModal({
   onUpdateQty: (idx: number, qty: number) => void;
   onRemove: (idx: number) => void;
   onClearCart: () => void;
-  user: User | null;
+  user: AuthUser | null;
   onNavigate: (page: PageId) => void;
 }) {
   const [name, setName] = useState(user?.displayName || '');
@@ -475,10 +474,8 @@ export function CartDrawerModal({
     setSubmitting(true);
     try {
       const orderNum = `AGX-${Date.now().toString().slice(-6)}`;
-      const orderRef = doc(collection(db, 'orders'));
       const payload = {
         orderNumber: orderNum,
-        userId: user.uid,
         customerName: name.trim(),
         customerEmail: email.trim(),
         customerPhone: phone.trim(),
@@ -496,15 +493,9 @@ export function CartDrawerModal({
           unitPriceMad: it.product.priceMad,
         })),
         notes: notes.trim(),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
       };
 
-      await setDoc(orderRef, payload).catch((err) =>
-        handleFirestoreError(err, OperationType.CREATE, 'orders')
-      );
-
-      const finalOrder: OrderRecord = { ...payload, id: orderRef.id };
+      const finalOrder = await api.orders.create(payload);
       const receipt = await dispatchTransactionalEmail(
         'order_confirmation',
         email.trim(),

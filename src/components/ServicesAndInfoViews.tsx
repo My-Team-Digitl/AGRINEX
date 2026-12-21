@@ -15,8 +15,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { collection, doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import type { User } from 'firebase/auth';
 import type {
   Article,
   EmailReceipt,
@@ -27,7 +25,7 @@ import type {
 } from '../types';
 import { FAQS, LOCATIONS } from '../data/seedData';
 import { tField } from '../utils/i18n';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { api, type AuthUser } from '../api';
 import {
   buildGoogleCalendarUrl,
   dispatchTransactionalEmail,
@@ -42,7 +40,7 @@ export function ServicesView({
   onNavigate,
 }: {
   lang: Language;
-  user: User | null;
+  user: AuthUser | null;
   prefillTarget?: string;
   prefillLocation?: string;
   onNavigate: (page: PageId) => void;
@@ -77,9 +75,8 @@ export function ServicesView({
     e.preventDefault();
     setSubmitting(true);
     try {
-      const id = `mtg_${Date.now()}`;
-      const record: MeetingRecord = {
-        id,
+      let record: MeetingRecord = {
+        id: `mtg_${Date.now()}`,
         userId: user?.uid || 'guest',
         requesterName: requesterName.trim(),
         requesterEmail: requesterEmail.trim(),
@@ -95,12 +92,18 @@ export function ServicesView({
       };
 
       if (user && user.emailVerified) {
-        await setDoc(doc(collection(db, 'meetings'), id), {
-          ...record,
-          userId: user.uid,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `meetings/${id}`));
+        record = await api.meetings.create({
+          requesterName: record.requesterName,
+          requesterEmail: record.requesterEmail,
+          requesterPhone: record.requesterPhone,
+          requesterProfile: record.requesterProfile,
+          targetParty: record.targetParty,
+          transactionType: record.transactionType,
+          location: record.location,
+          meetingDate: record.meetingDate,
+          meetingTime: record.meetingTime,
+          notes: record.notes,
+        });
       }
 
       const emailRes = await dispatchTransactionalEmail(
@@ -714,7 +717,7 @@ export function BlogView({ lang, articles }: { lang: Language; articles: Article
   );
 }
 
-export function ContactView({ lang, user }: { lang: Language; user: User | null }) {
+export function ContactView({ lang, user }: { lang: Language; user: AuthUser | null }) {
   const [name, setName] = useState(user?.displayName || '');
   const [email, setEmail] = useState(user?.email || '');
   const [phone, setPhone] = useState('');
@@ -728,16 +731,13 @@ export function ContactView({ lang, user }: { lang: Language; user: User | null 
     setSending(true);
     try {
       if (user && user.emailVerified) {
-        const id = `lead_${Date.now()}`;
-        await setDoc(doc(collection(db, 'leads'), id), {
-          userId: user.uid,
+        await api.leads.create({
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
           subject: subject.trim(),
           message: message.trim(),
-          createdAt: serverTimestamp(),
-        }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `leads/${id}`));
+        });
       }
 
       const res = await dispatchTransactionalEmail(
@@ -791,7 +791,7 @@ export function ContactView({ lang, user }: { lang: Language; user: User | null 
             <Mail className="w-5 h-5 text-[#688B44] shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold text-[#0D2537]">Email Direction</p>
-              <p className="text-[#0D2537]/75">jihaneelbakkali1994@gmail.com</p>
+              <p className="text-[#0D2537]/75">Agrinex.support1@gmail.com</p>
             </div>
           </div>
           <a
@@ -937,8 +937,8 @@ export function PrivacyView({ lang }: { lang: Language }) {
           </h2>
           <p>
             {lang === 'fr'
-              ? 'Vous pouvez modifier votre dossier à tout moment dans votre Espace Membre ou demander l’exportation / suppression intégrale de vos données auprès de notre délégué à la protection des données : jihaneelbakkali1994@gmail.com.'
-              : 'You may update your profile at any time from your Member Space or request full export or deletion by writing to our Data Protection Officer at jihaneelbakkali1994@gmail.com.'}
+              ? 'Vous pouvez modifier votre dossier à tout moment dans votre Espace Membre ou demander l’exportation / suppression intégrale de vos données auprès de notre délégué à la protection des données : Agrinex.support1@gmail.com.'
+              : 'You may update your profile at any time from your Member Space or request full export or deletion by writing to our Data Protection Officer at Agrinex.support1@gmail.com.'}
           </p>
         </div>
       </div>

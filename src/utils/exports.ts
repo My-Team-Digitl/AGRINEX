@@ -133,7 +133,7 @@ export function generateOrderInvoicePdf(order: OrderRecord) {
   doc.setFontSize(8.5);
   doc.setTextColor(100, 110, 120);
   doc.text(
-    'AGRINEX Hub Biougra · Verification & tracabilite tiers de confiance · Contact: jihaneelbakkali1994@gmail.com',
+    'AGRINEX Hub Biougra · Verification & tracabilite tiers de confiance · Contact: Agrinex.support1@gmail.com',
     40,
     790
   );

@@ -1,17 +1,314 @@
+import crypto from 'crypto';
 import dotenv from 'dotenv';
-import express from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import net from 'net';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import pg from 'pg';
 
 dotenv.config();
+
+const { Pool } = pg;
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = 3000;
-const DEFAULT_ADMIN_EMAIL = process.env.ADMIN_NOTIFICATION_EMAIL || 'jihaneelbakkali1994@gmail.com';
+const PRIMARY_ADMIN_EMAIL = 'agrinex.support1@gmail.com';
+const RESERVE_ADMIN_EMAIL = 'jihaneelbakkali1994@gmail.com';
+const ADMIN_EMAILS = new Set(
+  [PRIMARY_ADMIN_EMAIL, RESERVE_ADMIN_EMAIL, process.env.ADMIN_NOTIFICATION_EMAIL || '']
+    .filter(Boolean)
+    .map((email) => email.toLowerCase())
+);
+const DEFAULT_ADMIN_EMAIL = (
+  process.env.ADMIN_NOTIFICATION_EMAIL || PRIMARY_ADMIN_EMAIL
+).toLowerCase();
+const DATABASE_URL =
+  process.env.DATABASE_URL || 'postgresql://agrinex:agrinex@localhost:5433/agrinex';
+const AUTH_SECRET = process.env.AUTH_SECRET || 'agrinex-dev-secret-change-in-production';
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const pool = new Pool({
+  connectionString: DATABASE_URL,
+  connectionTimeoutMillis: 5000,
+});
+
+pool.on('error', (err) => {
+  console.error('PostgreSQL pool error:', err.message);
+});
+
+async function initDatabase() {
+  const schemaPath = path.resolve(__dirname, 'db', 'schema.sql');
+  try {
+    if (fs.existsSync(schemaPath)) {
+      const schema = fs.readFileSync(schemaPath, 'utf8');
+      await pool.query(schema);
+    } else {
+      console.warn(`Schema file not found at ${schemaPath}, skipping initialization.`);
+    }
+    await pool.query('SELECT 1');
+    console.log('PostgreSQL connected and schema ready.');
+  } catch (error) {
+    console.error(
+      'PostgreSQL initialization failed:',
+      error instanceof Error ? error.message : error
+    );
+  }
+}
+
+// ---------- Helpers ----------
+
+type AsyncRoute = (req: Request, res: Response, next: NextFunction) => Promise<unknown>;
+
+function asyncHandler(fn: AsyncRoute) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    void fn(req, res, next).catch(next);
+  };
+}
+
+function str(value: unknown, maxLength: number, fallback = ''): string {
+  if (typeof value !== 'string') return fallback;
+  return value.trim().slice(0, maxLength);
+}
+
+function toNumber(value: unknown, fallback = 0): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function getAuthUser(req: Request): DbUser | undefined {
+  return (req as Request & { user?: DbUser }).user;
+}
+
+// ---------- Password hashing & tokens ----------
+
+function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password: string, stored: string | null): boolean {
+  if (!stored) return false;
+  const [salt, expectedHex] = stored.split(':');
+  if (!salt || !expectedHex) return false;
+  const actual = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function signToken(uid: string): string {
+  const payload = Buffer.from(JSON.stringify({ uid, exp: Date.now() + TOKEN_TTL_MS })).toString(
+    'base64url'
+  );
+  const signature = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyToken(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, signature] = parts;
+  const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+  const sigBuf = Buffer.from(signature);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      uid?: string;
+      exp?: number;
+    };
+    if (!decoded.uid || !decoded.exp || decoded.exp < Date.now()) return null;
+    return decoded.uid;
+  } catch {
+    return null;
+  }
+}
+
+// ---------- DB row types & mappers ----------
+
+interface DbUser {
+  uid: string;
+  email: string;
+  full_name: string;
+  password_hash: string | null;
+  email_verified: boolean;
+  phone: string | null;
+  profile_type: string;
+  role: string | null;
+  entity_type: string | null;
+  company_name: string | null;
+  id_document_number: string | null;
+  budget_range: string | null;
+  seeking: string | null;
+  profession: string | null;
+  service_offered: string | null;
+  specialty: string | null;
+  worker_count: string | null;
+  vehicle_type: string | null;
+  vehicle_plate: string | null;
+  driver_license_number: string | null;
+  carte_grise_ref: string | null;
+  license_ref: string | null;
+  availability_hours: string | null;
+  service_zones: string | null;
+  country: string | null;
+  city: string | null;
+  custom_fields: Record<string, string> | null;
+  verified: boolean;
+  is_admin: boolean;
+  created_at: Date;
+  updated_at: Date;
+}
+
+function publicUser(row: DbUser) {
+  return {
+    uid: row.uid,
+    email: row.email,
+    displayName: row.full_name || row.email.split('@')[0],
+    emailVerified: row.email_verified,
+    isAdmin: row.is_admin,
+  };
+}
+
+function profileFromRow(row: DbUser) {
+  return {
+    uid: row.uid,
+    email: row.email,
+    fullName: row.full_name,
+    phone: row.phone || '',
+    profileType: row.profile_type,
+    role: row.role || '',
+    entityType: row.entity_type || 'physique',
+    companyName: row.company_name || '',
+    idDocumentNumber: row.id_document_number || '',
+    budgetRange: row.budget_range || '',
+    seeking: row.seeking || '',
+    profession: row.profession || '',
+    serviceOffered: row.service_offered || '',
+    specialty: row.specialty || '',
+    workerCount: row.worker_count || '',
+    vehicleType: row.vehicle_type || '',
+    vehiclePlate: row.vehicle_plate || '',
+    driverLicenseNumber: row.driver_license_number || '',
+    carteGriseRef: row.carte_grise_ref || '',
+    licenseRef: row.license_ref || '',
+    availabilityHours: row.availability_hours || '',
+    serviceZones: row.service_zones || '',
+    country: row.country || '',
+    city: row.city || '',
+    customFields: row.custom_fields || {},
+    verified: row.verified,
+    isAdmin: row.is_admin,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function productFromRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    titleFr: row.title_fr,
+    titleEn: row.title_en || '',
+    descriptionFr: row.description_fr || '',
+    descriptionEn: row.description_en || '',
+    productType: row.product_type,
+    category: row.category,
+    location: row.location,
+    priceMad: Number(row.price_mad),
+    stock: row.stock,
+    sizes: Array.isArray(row.sizes) ? row.sizes : [],
+    colors: Array.isArray(row.colors) ? row.colors : [],
+    imageUrl: row.image_url || '',
+    featured: Boolean(row.featured),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function projectFromRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    titleFr: row.title_fr,
+    titleEn: row.title_en || '',
+    summaryFr: row.summary_fr || '',
+    summaryEn: row.summary_en || '',
+    category: row.category,
+    location: row.location,
+    lat: Number(row.lat),
+    lng: Number(row.lng),
+    minBudgetMad: Number(row.min_budget_mad),
+    projectedRoi: row.projected_roi || '',
+    hectares: row.hectares || '',
+    auditStatus: row.audit_status,
+    imageUrl: row.image_url || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function articleFromRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    titleFr: row.title_fr,
+    titleEn: row.title_en || '',
+    excerptFr: row.excerpt_fr || '',
+    excerptEn: row.excerpt_en || '',
+    contentFr: row.content_fr || '',
+    contentEn: row.content_en || '',
+    category: row.category,
+    readTime: row.read_time || '',
+    imageUrl: row.image_url || '',
+    publishedAt: row.published_at || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function orderFromRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    userId: row.user_id,
+    customerName: row.customer_name,
+    customerEmail: row.customer_email,
+    customerPhone: row.customer_phone,
+    deliveryAddress: row.delivery_address,
+    city: row.city,
+    paymentMethod: row.payment_method,
+    status: row.status,
+    totalMad: Number(row.total_mad),
+    items: Array.isArray(row.items) ? row.items : [],
+    notes: row.notes || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function meetingFromRow(row: Record<string, any>) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    requesterName: row.requester_name,
+    requesterEmail: row.requester_email,
+    requesterPhone: row.requester_phone || '',
+    requesterProfile: row.requester_profile,
+    targetParty: row.target_party,
+    transactionType: row.transaction_type,
+    location: row.location,
+    meetingDate: row.meeting_date,
+    meetingTime: row.meeting_time,
+    notes: row.notes || '',
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// ---------- Webhook safety helpers ----------
 
 function isPrivateOrLocalHostname(hostname: string): boolean {
   const lower = hostname.toLowerCase();
@@ -53,13 +350,587 @@ function isSafeWebhookUrl(rawUrl: string): boolean {
   }
 }
 
+// ---------- Catalog upserts ----------
+
+const PRODUCT_TYPES = ['physical', 'digital', 'subscription'];
+const PRODUCT_CATEGORIES = ['engrais', 'semences', 'irrigation', 'transport', 'etudes', 'abonnements'];
+const PROFILE_TYPES = ['investor', 'commercial', 'technician', 'labor_agency', 'transporter', 'custom'];
+const ORDER_STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+
+async function upsertProduct(id: string, body: Record<string, any>) {
+  const titleFr = str(body.titleFr, 180);
+  if (!titleFr) throw httpError(400, 'titleFr is required');
+  const productType = PRODUCT_TYPES.includes(body.productType) ? body.productType : 'physical';
+  const category = PRODUCT_CATEGORIES.includes(body.category) ? body.category : 'engrais';
+  const sizes = Array.isArray(body.sizes) ? body.sizes.map((s: unknown) => str(s, 60)) : [];
+  const colors = Array.isArray(body.colors) ? body.colors.map((c: unknown) => str(c, 60)) : [];
+  const result = await pool.query(
+    `INSERT INTO products
+      (id, title_fr, title_en, description_fr, description_en, product_type, category, location,
+       price_mad, stock, sizes, colors, image_url, featured, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       description_fr = EXCLUDED.description_fr, description_en = EXCLUDED.description_en,
+       product_type = EXCLUDED.product_type, category = EXCLUDED.category,
+       location = EXCLUDED.location, price_mad = EXCLUDED.price_mad, stock = EXCLUDED.stock,
+       sizes = EXCLUDED.sizes, colors = EXCLUDED.colors, image_url = EXCLUDED.image_url,
+       featured = EXCLUDED.featured, updated_at = NOW()
+     RETURNING *`,
+    [
+      id,
+      titleFr,
+      str(body.titleEn, 180, titleFr),
+      str(body.descriptionFr, 2000),
+      str(body.descriptionEn, 2000),
+      productType,
+      category,
+      str(body.location, 120, 'Biougra Centre'),
+      toNumber(body.priceMad),
+      Math.max(0, Math.round(toNumber(body.stock))),
+      JSON.stringify(sizes),
+      JSON.stringify(colors),
+      str(body.imageUrl, 500),
+      body.featured === undefined ? true : Boolean(body.featured),
+    ]
+  );
+  return productFromRow(result.rows[0]);
+}
+
+async function upsertProject(id: string, body: Record<string, any>) {
+  const titleFr = str(body.titleFr, 180);
+  if (!titleFr) throw httpError(400, 'titleFr is required');
+  const auditStatus = body.auditStatus === 'in_review' ? 'in_review' : 'audited';
+  const result = await pool.query(
+    `INSERT INTO projects
+      (id, title_fr, title_en, summary_fr, summary_en, category, location, lat, lng,
+       min_budget_mad, projected_roi, hectares, audit_status, image_url, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       summary_fr = EXCLUDED.summary_fr, summary_en = EXCLUDED.summary_en,
+       category = EXCLUDED.category, location = EXCLUDED.location,
+       lat = EXCLUDED.lat, lng = EXCLUDED.lng, min_budget_mad = EXCLUDED.min_budget_mad,
+       projected_roi = EXCLUDED.projected_roi, hectares = EXCLUDED.hectares,
+       audit_status = EXCLUDED.audit_status, image_url = EXCLUDED.image_url, updated_at = NOW()
+     RETURNING *`,
+    [
+      id,
+      titleFr,
+      str(body.titleEn, 180, titleFr),
+      str(body.summaryFr, 2000),
+      str(body.summaryEn, 2000),
+      str(body.category, 100, 'Projet agricole'),
+      str(body.location, 120, 'Biougra Centre'),
+      toNumber(body.lat, 30.2144),
+      toNumber(body.lng, -9.3708),
+      toNumber(body.minBudgetMad, 300000),
+      str(body.projectedRoi, 80),
+      str(body.hectares, 60),
+      auditStatus,
+      str(body.imageUrl, 500),
+    ]
+  );
+  return projectFromRow(result.rows[0]);
+}
+
+async function upsertArticle(id: string, body: Record<string, any>) {
+  const titleFr = str(body.titleFr, 200);
+  if (!titleFr) throw httpError(400, 'titleFr is required');
+  const result = await pool.query(
+    `INSERT INTO articles
+      (id, title_fr, title_en, excerpt_fr, excerpt_en, content_fr, content_en,
+       category, read_time, image_url, published_at, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW(),NOW())
+     ON CONFLICT (id) DO UPDATE SET
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       excerpt_fr = EXCLUDED.excerpt_fr, excerpt_en = EXCLUDED.excerpt_en,
+       content_fr = EXCLUDED.content_fr, content_en = EXCLUDED.content_en,
+       category = EXCLUDED.category, read_time = EXCLUDED.read_time,
+       image_url = EXCLUDED.image_url, published_at = EXCLUDED.published_at, updated_at = NOW()
+     RETURNING *`,
+    [
+      id,
+      titleFr,
+      str(body.titleEn, 200, titleFr),
+      str(body.excerptFr, 500),
+      str(body.excerptEn, 500),
+      str(body.contentFr, 10000),
+      str(body.contentEn, 10000),
+      str(body.category, 80, 'Actualités'),
+      str(body.readTime, 30, '5 min'),
+      str(body.imageUrl, 500),
+      str(body.publishedAt, 30, new Date().toISOString().slice(0, 10)),
+    ]
+  );
+  return articleFromRow(result.rows[0]);
+}
+
+function httpError(status: number, message: string) {
+  const err = new Error(message) as Error & { status?: number };
+  err.status = status;
+  return err;
+}
+
+// ---------- Server ----------
+
 async function startServer() {
+  await initDatabase();
+
   const app = express();
   app.use(express.json({ limit: '64kb' }));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'agrinex-api' });
+  // Attach authenticated user (if any) to every request
+  app.use(
+    asyncHandler(async (req, _res, next) => {
+      const header = req.headers.authorization;
+      if (header && header.startsWith('Bearer ')) {
+        const uid = verifyToken(header.slice(7).trim());
+        if (uid) {
+          const result = await pool.query<DbUser>('SELECT * FROM users WHERE uid = $1', [uid]);
+          if (result.rows[0]) (req as Request & { user?: DbUser }).user = result.rows[0];
+        }
+      }
+      next();
+    })
+  );
+
+  const requireAuth = (req: Request, res: Response, next: NextFunction) => {
+    if (!getAuthUser(req)) return res.status(401).json({ error: 'Authentication required' });
+    next();
+  };
+
+  const requireVerified = (req: Request, res: Response, next: NextFunction) => {
+    const user = getAuthUser(req);
+    if (!user) return res.status(401).json({ error: 'Authentication required' });
+    if (!user.email_verified) return res.status(403).json({ error: 'Email not verified' });
+    next();
+  };
+
+  const requireAdmin = (req: Request, res: Response, next: NextFunction) => {
+    const user = getAuthUser(req);
+    if (!user) return res.status(401).json({ error: 'Authentication required' });
+    if (!user.is_admin) return res.status(403).json({ error: 'Admin access required' });
+    next();
+  };
+
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await pool.query('SELECT 1');
+      res.json({
+        ok: true,
+        service: 'agrinex-api',
+        database: { engine: 'postgresql', connected: true },
+      });
+    } catch (error) {
+      res.status(503).json({
+        ok: false,
+        service: 'agrinex-api',
+        database: {
+          engine: 'postgresql',
+          connected: false,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        },
+      });
+    }
   });
+
+  // ---------- Auth routes ----------
+
+  app.post(
+    '/api/auth/register',
+    asyncHandler(async (req, res) => {
+      const email = str(req.body?.email, 160).toLowerCase();
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const fullNameInput = str(req.body?.fullName, 140);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ error: 'Adresse email invalide.' });
+      }
+      if (password.length < 6) {
+        return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 6 caractères.' });
+      }
+      const existing = await pool.query('SELECT uid FROM users WHERE LOWER(email) = $1', [email]);
+      if (existing.rows[0]) {
+        return res.status(409).json({ error: 'Un compte existe déjà avec cet email.' });
+      }
+      const uid = `usr_${crypto.randomUUID()}`;
+      const isAdmin = ADMIN_EMAILS.has(email);
+      const fullName = fullNameInput || email.split('@')[0];
+      const result = await pool.query<DbUser>(
+        `INSERT INTO users (uid, email, full_name, password_hash, email_verified, profile_type, is_admin, verified, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,TRUE,'investor',$5,$6,NOW(),NOW())
+         RETURNING *`,
+        [uid, email, fullName, hashPassword(password), isAdmin, isAdmin]
+      );
+      const user = publicUser(result.rows[0]);
+      res.status(201).json({ token: signToken(uid), user });
+    })
+  );
+
+  app.post(
+    '/api/auth/login',
+    asyncHandler(async (req, res) => {
+      const email = str(req.body?.email, 160).toLowerCase();
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      const result = await pool.query<DbUser>(
+        'SELECT * FROM users WHERE LOWER(email) = $1 LIMIT 1',
+        [email]
+      );
+      const row = result.rows[0];
+      if (!row || !verifyPassword(password, row.password_hash)) {
+        return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
+      }
+      res.json({ token: signToken(row.uid), user: publicUser(row) });
+    })
+  );
+
+  app.get(
+    '/api/auth/me',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json({ user: publicUser(getAuthUser(req)!) });
+    })
+  );
+
+  app.post('/api/auth/logout', (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.post(
+    '/api/auth/forgot-password',
+    asyncHandler(async (req, res) => {
+      const email = str(req.body?.email, 160).toLowerCase();
+      if (email) {
+        console.log(`Password reset requested for ${email} (email delivery not configured).`);
+      }
+      res.json({ ok: true });
+    })
+  );
+
+  // ---------- Public catalog ----------
+
+  app.get(
+    '/api/catalog',
+    asyncHandler(async (_req, res) => {
+      const [products, projects, articles] = await Promise.all([
+        pool.query('SELECT * FROM products ORDER BY created_at DESC LIMIT 50'),
+        pool.query('SELECT * FROM projects ORDER BY created_at DESC LIMIT 30'),
+        pool.query('SELECT * FROM articles ORDER BY created_at DESC LIMIT 30'),
+      ]);
+      res.json({
+        products: products.rows.map(productFromRow),
+        projects: projects.rows.map(projectFromRow),
+        articles: articles.rows.map(articleFromRow),
+      });
+    })
+  );
+
+  // ---------- Member profile ----------
+
+  app.get(
+    '/api/users/me/profile',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json({ profile: profileFromRow(getAuthUser(req)!) });
+    })
+  );
+
+  app.put(
+    '/api/users/me/profile',
+    requireVerified,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const b = req.body ?? {};
+      const profileType = PROFILE_TYPES.includes(b.profileType) ? b.profileType : 'investor';
+      const entityType = b.entityType === 'morale' ? 'morale' : 'physique';
+      const customFields =
+        b.customFields && typeof b.customFields === 'object' && !Array.isArray(b.customFields)
+          ? b.customFields
+          : {};
+      const result = await pool.query<DbUser>(
+        `UPDATE users SET
+           full_name = $2, phone = $3, profile_type = $4, role = $5, entity_type = $6,
+           company_name = $7, id_document_number = $8, budget_range = $9, seeking = $10,
+           profession = $11, service_offered = $12, specialty = $13, worker_count = $14,
+           vehicle_type = $15, vehicle_plate = $16, driver_license_number = $17,
+           carte_grise_ref = $18, license_ref = $19, availability_hours = $20,
+           service_zones = $21, country = $22, city = $23, custom_fields = $24,
+           updated_at = NOW()
+         WHERE uid = $1 RETURNING *`,
+        [
+          user.uid,
+          str(b.fullName, 140, user.full_name),
+          str(b.phone, 40),
+          profileType,
+          str(b.role, 60, profileType),
+          entityType,
+          str(b.companyName, 140),
+          str(b.idDocumentNumber, 80),
+          str(b.budgetRange, 80),
+          str(b.seeking, 1000),
+          str(b.profession, 140),
+          str(b.serviceOffered, 1000),
+          str(b.specialty, 180),
+          str(b.workerCount, 80),
+          str(b.vehicleType, 80),
+          str(b.vehiclePlate, 60),
+          str(b.driverLicenseNumber, 60),
+          str(b.carteGriseRef, 200),
+          str(b.licenseRef, 200),
+          str(b.availabilityHours, 140),
+          str(b.serviceZones, 240),
+          str(b.country, 80),
+          str(b.city, 80),
+          JSON.stringify(customFields),
+        ]
+      );
+      res.json({ profile: profileFromRow(result.rows[0]) });
+    })
+  );
+
+  // ---------- Orders ----------
+
+  app.post(
+    '/api/orders',
+    requireVerified,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const b = req.body ?? {};
+      const items = Array.isArray(b.items) ? b.items : [];
+      if (items.length === 0) return res.status(400).json({ error: 'Order has no items' });
+      const id = `ord_${crypto.randomUUID()}`;
+      const orderNumber = str(b.orderNumber, 60) || `AGX-${Date.now().toString().slice(-6)}`;
+      const result = await pool.query(
+        `INSERT INTO orders
+          (id, order_number, user_id, customer_name, customer_email, customer_phone,
+           delivery_address, city, payment_method, status, total_mad, items, notes, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'cash_on_delivery','pending',$9,$10,$11,NOW(),NOW())
+         RETURNING *`,
+        [
+          id,
+          orderNumber,
+          user.uid,
+          str(b.customerName, 140),
+          str(b.customerEmail, 160, user.email),
+          str(b.customerPhone, 40),
+          str(b.deliveryAddress, 300),
+          str(b.city, 80),
+          toNumber(b.totalMad),
+          JSON.stringify(items),
+          str(b.notes, 500),
+        ]
+      );
+      res.status(201).json({ order: orderFromRow(result.rows[0]) });
+    })
+  );
+
+  app.get(
+    '/api/orders/me',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const result = await pool.query(
+        'SELECT * FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20',
+        [user.uid]
+      );
+      res.json({ orders: result.rows.map(orderFromRow) });
+    })
+  );
+
+  // ---------- Meetings ----------
+
+  app.post(
+    '/api/meetings',
+    requireVerified,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const b = req.body ?? {};
+      const id = `mtg_${crypto.randomUUID()}`;
+      const requesterProfile = PROFILE_TYPES.includes(b.requesterProfile)
+        ? b.requesterProfile
+        : 'investor';
+      const result = await pool.query(
+        `INSERT INTO meetings
+          (id, user_id, requester_name, requester_email, requester_phone, requester_profile,
+           target_party, transaction_type, location, meeting_date, meeting_time, notes, status, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'scheduled',NOW(),NOW())
+         RETURNING *`,
+        [
+          id,
+          user.uid,
+          str(b.requesterName, 140, user.full_name),
+          str(b.requesterEmail, 160, user.email),
+          str(b.requesterPhone, 40),
+          requesterProfile,
+          str(b.targetParty, 200),
+          str(b.transactionType, 140),
+          str(b.location, 120),
+          str(b.meetingDate, 30),
+          str(b.meetingTime, 20),
+          str(b.notes, 1000),
+        ]
+      );
+      res.status(201).json({ meeting: meetingFromRow(result.rows[0]) });
+    })
+  );
+
+  app.get(
+    '/api/meetings/me',
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const result = await pool.query(
+        'SELECT * FROM meetings WHERE user_id = $1 ORDER BY created_at DESC LIMIT 20',
+        [user.uid]
+      );
+      res.json({ meetings: result.rows.map(meetingFromRow) });
+    })
+  );
+
+  // ---------- Leads ----------
+
+  app.post(
+    '/api/leads',
+    requireVerified,
+    asyncHandler(async (req, res) => {
+      const user = getAuthUser(req)!;
+      const b = req.body ?? {};
+      const result = await pool.query(
+        `INSERT INTO leads (id, user_id, name, email, phone, subject, message, created_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,NOW()) RETURNING *`,
+        [
+          `lead_${crypto.randomUUID()}`,
+          user.uid,
+          str(b.name, 140, user.full_name),
+          str(b.email, 160, user.email),
+          str(b.phone, 40),
+          str(b.subject, 180),
+          str(b.message, 2000),
+        ]
+      );
+      res.status(201).json({ lead: result.rows[0] });
+    })
+  );
+
+  // ---------- Admin routes ----------
+
+  app.get(
+    '/api/admin/orders',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const result = await pool.query('SELECT * FROM orders ORDER BY created_at DESC LIMIT 40');
+      res.json({ orders: result.rows.map(orderFromRow) });
+    })
+  );
+
+  app.patch(
+    '/api/admin/orders/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const status = req.body?.status;
+      if (!ORDER_STATUSES.includes(status)) {
+        return res.status(400).json({ error: 'Invalid order status' });
+      }
+      const result = await pool.query(
+        'UPDATE orders SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *',
+        [req.params.id, status]
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: 'Order not found' });
+      res.json({ order: orderFromRow(result.rows[0]) });
+    })
+  );
+
+  app.get(
+    '/api/admin/meetings',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const result = await pool.query('SELECT * FROM meetings ORDER BY created_at DESC LIMIT 40');
+      res.json({ meetings: result.rows.map(meetingFromRow) });
+    })
+  );
+
+  app.get(
+    '/api/admin/users',
+    requireAdmin,
+    asyncHandler(async (_req, res) => {
+      const result = await pool.query<DbUser>(
+        'SELECT * FROM users ORDER BY created_at DESC LIMIT 40'
+      );
+      res.json({ users: result.rows.map(profileFromRow) });
+    })
+  );
+
+  app.patch(
+    '/api/admin/users/:uid',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      if (typeof req.body?.verified !== 'boolean') {
+        return res.status(400).json({ error: 'verified boolean is required' });
+      }
+      const result = await pool.query<DbUser>(
+        'UPDATE users SET verified = $2, updated_at = NOW() WHERE uid = $1 RETURNING *',
+        [req.params.uid, req.body.verified]
+      );
+      if (!result.rows[0]) return res.status(404).json({ error: 'User not found' });
+      res.json({ user: profileFromRow(result.rows[0]) });
+    })
+  );
+
+  app.put(
+    '/api/products/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const product = await upsertProduct(str(req.params.id, 128), req.body ?? {});
+      res.json({ product });
+    })
+  );
+
+  app.delete(
+    '/api/products/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      await pool.query('DELETE FROM products WHERE id = $1', [req.params.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  app.put(
+    '/api/projects/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const project = await upsertProject(str(req.params.id, 128), req.body ?? {});
+      res.json({ project });
+    })
+  );
+
+  app.delete(
+    '/api/projects/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      await pool.query('DELETE FROM projects WHERE id = $1', [req.params.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  app.put(
+    '/api/articles/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      const article = await upsertArticle(str(req.params.id, 128), req.body ?? {});
+      res.json({ article });
+    })
+  );
+
+  app.delete(
+    '/api/articles/:id',
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      await pool.query('DELETE FROM articles WHERE id = $1', [req.params.id]);
+      res.json({ ok: true });
+    })
+  );
+
+  // ---------- Email notification relay ----------
 
   app.post('/api/notify', async (req, res) => {
     const { type, recipientEmail, subject, summary, payload } = req.body ?? {};
@@ -123,6 +994,12 @@ async function startServer() {
         deliveredViaWebhook,
       },
     });
+  });
+
+  // Error handler for API routes
+  app.use('/api', (err: Error & { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('API error:', err.message);
+    res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
   });
 
   const isProd = process.env.NODE_ENV === 'production';

@@ -10,18 +10,6 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import {
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from 'firebase/firestore';
-import type { User } from 'firebase/auth';
 import type {
   AgriProject,
   Article,
@@ -33,7 +21,7 @@ import type {
   ProductType,
   UserProfile,
 } from '../types';
-import { ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../firebase';
+import { ADMIN_EMAIL, RESERVE_ADMIN_EMAIL, api, type AuthUser } from '../api';
 import {
   IMG_FERTILIZER,
   IMG_GREENHOUSE,
@@ -63,7 +51,7 @@ export function AdminDashboardView({
   onNavigateMember,
 }: {
   lang: Language;
-  user: User | null;
+  user: AuthUser | null;
   products: Product[];
   projects: AgriProject[];
   articles: Article[];
@@ -111,20 +99,24 @@ export function AdminDashboardView({
   const [aCat, setACat] = useState('Stratégie & Eau');
 
   const isAuthorizedAdmin =
-    Boolean(user) && Boolean(user?.emailVerified) && user?.email === ADMIN_EMAIL;
+    Boolean(user?.isAdmin) ||
+    (Boolean(user) &&
+      Boolean(user?.emailVerified) &&
+      (user?.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() ||
+        user?.email.toLowerCase() === RESERVE_ADMIN_EMAIL.toLowerCase()));
 
   useEffect(() => {
     if (!isAuthorizedAdmin) return;
     const fetchOps = async () => {
       try {
-        const [ordSnap, mtgSnap, usrSnap] = await Promise.all([
-          getDocs(query(collection(db, 'orders'), limit(40))),
-          getDocs(query(collection(db, 'meetings'), limit(40))),
-          getDocs(query(collection(db, 'users'), limit(40))),
+        const [ordersData, meetingsData, usersData] = await Promise.all([
+          api.admin.listOrders(),
+          api.admin.listMeetings(),
+          api.admin.listUsers(),
         ]);
-        setOrders(ordSnap.docs.map((d) => ({ ...(d.data() as OrderRecord), id: d.id })));
-        setMeetings(mtgSnap.docs.map((d) => ({ ...(d.data() as MeetingRecord), id: d.id })));
-        setMembers(usrSnap.docs.map((d) => d.data() as UserProfile));
+        setOrders(ordersData);
+        setMeetings(meetingsData);
+        setMembers(usersData);
       } catch (err) {
         console.error('Admin fetch warning:', err);
       }
@@ -158,50 +150,46 @@ export function AdminDashboardView({
 
   const handleSeedDatabase = async () => {
     setStatusMsg(null);
-    for (const p of SEED_PRODUCTS) {
-      await setDoc(doc(db, 'products', p.id), {
-        ...p,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch((e) => handleFirestoreError(e, OperationType.WRITE, `products/${p.id}`));
+    try {
+      for (const p of SEED_PRODUCTS) {
+        await api.admin.upsertProduct(p.id, { ...p });
+      }
+      for (const pr of SEED_PROJECTS) {
+        await api.admin.upsertProject(pr.id, {
+          titleFr: pr.titleFr,
+          titleEn: pr.titleEn,
+          summaryFr: pr.summaryFr,
+          summaryEn: pr.summaryEn,
+          category: pr.category,
+          location: pr.location,
+          lat: pr.lat,
+          lng: pr.lng,
+          minBudgetMad: pr.minBudgetMad,
+          projectedRoi: pr.projectedRoi,
+          hectares: pr.hectares,
+          auditStatus: pr.auditStatus,
+          imageUrl: pr.imageUrl,
+        });
+      }
+      for (const art of SEED_ARTICLES) {
+        await api.admin.upsertArticle(art.id, {
+          titleFr: art.titleFr,
+          titleEn: art.titleEn,
+          excerptFr: art.excerptFr,
+          excerptEn: art.excerptEn,
+          contentFr: art.contentFr,
+          contentEn: art.contentEn,
+          category: art.category,
+          readTime: art.readTime,
+          imageUrl: art.imageUrl,
+          publishedAt: art.publishedAt,
+        });
+      }
+      await onRefreshCatalog();
+      setStatusMsg('Catalogue initial (produits, projets, articles) synchronisé dans PostgreSQL.');
+    } catch (err) {
+      setStatusMsg(err instanceof Error ? err.message : 'Erreur de synchronisation');
     }
-    for (const pr of SEED_PROJECTS) {
-      await setDoc(doc(db, 'projects', pr.id), {
-        titleFr: pr.titleFr,
-        titleEn: pr.titleEn,
-        summaryFr: pr.summaryFr,
-        summaryEn: pr.summaryEn,
-        category: pr.category,
-        location: pr.location,
-        lat: pr.lat,
-        lng: pr.lng,
-        minBudgetMad: pr.minBudgetMad,
-        projectedRoi: pr.projectedRoi,
-        hectares: pr.hectares,
-        auditStatus: pr.auditStatus,
-        imageUrl: pr.imageUrl,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch((e) => handleFirestoreError(e, OperationType.WRITE, `projects/${pr.id}`));
-    }
-    for (const art of SEED_ARTICLES) {
-      await setDoc(doc(db, 'articles', art.id), {
-        titleFr: art.titleFr,
-        titleEn: art.titleEn,
-        excerptFr: art.excerptFr,
-        excerptEn: art.excerptEn,
-        contentFr: art.contentFr,
-        contentEn: art.contentEn,
-        category: art.category,
-        readTime: art.readTime,
-        imageUrl: art.imageUrl,
-        publishedAt: art.publishedAt,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch((e) => handleFirestoreError(e, OperationType.WRITE, `articles/${art.id}`));
-    }
-    await onRefreshCatalog();
-    setStatusMsg('Catalogue initial (produits, projets, articles) synchronisé dans Firestore.');
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -222,19 +210,9 @@ export function AdminDashboardView({
       colors: pColors.split(',').map((c) => c.trim()).filter(Boolean),
       imageUrl: pImage.trim() || IMG_FERTILIZER,
       featured: true,
-      updatedAt: serverTimestamp(),
     };
 
-    if (editProdId) {
-      await updateDoc(doc(db, 'products', id), payload).catch((err) =>
-        handleFirestoreError(err, OperationType.UPDATE, `products/${id}`)
-      );
-    } else {
-      await setDoc(doc(db, 'products', id), {
-        ...payload,
-        createdAt: serverTimestamp(),
-      }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `products/${id}`));
-    }
+    await api.admin.upsertProduct(id, payload);
 
     setEditProdId(null);
     setPTitleFr('');
@@ -246,9 +224,7 @@ export function AdminDashboardView({
   };
 
   const handleDeleteProduct = async (id: string) => {
-    await deleteDoc(doc(db, 'products', id)).catch((err) =>
-      handleFirestoreError(err, OperationType.DELETE, `products/${id}`)
-    );
+    await api.admin.deleteProduct(id);
     await onRefreshCatalog();
     setStatusMsg(`Produit ${id} supprimé.`);
   };
@@ -261,8 +237,7 @@ export function AdminDashboardView({
     for (const r of rows.slice(0, 25)) {
       if (!r.titleFr) continue;
       const id = r.id || `prod_csv_${Date.now()}_${count}`;
-      await setDoc(doc(db, 'products', id), {
-        id,
+      await api.admin.upsertProduct(id, {
         titleFr: r.titleFr.slice(0, 150),
         titleEn: (r.titleEn || r.titleFr).slice(0, 150),
         descriptionFr: (r.descriptionFr || '').slice(0, 1500),
@@ -287,19 +262,17 @@ export function AdminDashboardView({
         colors: (r.colors || 'Standard').split('|').map((s) => s.trim()),
         imageUrl: r.imageUrl || IMG_FERTILIZER,
         featured: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      }).catch((err) => handleFirestoreError(err, OperationType.WRITE, `products/${id}`));
+      });
       count++;
     }
     await onRefreshCatalog();
-    setStatusMsg(`${count} produits importés depuis CSV vers Firestore.`);
+    setStatusMsg(`${count} produits importés depuis CSV vers PostgreSQL.`);
   };
 
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
     const id = `proj_${Date.now()}`;
-    await setDoc(doc(db, 'projects', id), {
+    await api.admin.upsertProject(id, {
       titleFr: prTitleFr.trim(),
       titleEn: (prTitleEn || prTitleFr).trim(),
       summaryFr: prSummaryFr.trim(),
@@ -313,9 +286,7 @@ export function AdminDashboardView({
       hectares: prHectares,
       auditStatus: 'audited',
       imageUrl: IMG_GREENHOUSE,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `projects/${id}`));
+    });
     setPrTitleFr('');
     setPrTitleEn('');
     setPrSummaryFr('');
@@ -326,7 +297,7 @@ export function AdminDashboardView({
   const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
     const id = `art_${Date.now()}`;
-    await setDoc(doc(db, 'articles', id), {
+    await api.admin.upsertArticle(id, {
       titleFr: aTitleFr.trim(),
       titleEn: (aTitleEn || aTitleFr).trim(),
       excerptFr: aExcerptFr.trim(),
@@ -337,9 +308,7 @@ export function AdminDashboardView({
       readTime: '5 min',
       imageUrl: IMG_HERO,
       publishedAt: new Date().toISOString().slice(0, 10),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `articles/${id}`));
+    });
     setATitleFr('');
     setATitleEn('');
     setAExcerptFr('');
@@ -349,18 +318,12 @@ export function AdminDashboardView({
   };
 
   const handleUpdateOrderStatus = async (order: OrderRecord, status: OrderRecord['status']) => {
-    await updateDoc(doc(db, 'orders', order.id), {
-      status,
-      updatedAt: serverTimestamp(),
-    }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `orders/${order.id}`));
+    await api.admin.updateOrderStatus(order.id, status);
     setOrders((prev) => prev.map((o) => (o.id === order.id ? { ...o, status } : o)));
   };
 
   const handleVerifyMember = async (member: UserProfile) => {
-    await updateDoc(doc(db, 'users', member.uid), {
-      verified: !member.verified,
-      updatedAt: serverTimestamp(),
-    }).catch((err) => handleFirestoreError(err, OperationType.UPDATE, `users/${member.uid}`));
+    await api.admin.setUserVerified(member.uid, !member.verified);
     setMembers((prev) =>
       prev.map((m) => (m.uid === member.uid ? { ...m, verified: !m.verified } : m))
     );
@@ -384,7 +347,7 @@ export function AdminDashboardView({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#688B44] text-white text-xs font-semibold hover:bg-[#688B44]/90 self-start lg:self-auto"
         >
           <Database className="w-4 h-4" />
-          <span>Synchroniser catalogue initial → Firestore</span>
+          <span>Synchroniser catalogue initial → PostgreSQL</span>
         </button>
       </div>
 

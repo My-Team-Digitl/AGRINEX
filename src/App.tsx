@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, getDocs, limit, query } from 'firebase/firestore';
+import { api, type AuthUser } from './api';
 import type {
   AgriProject,
   Article,
@@ -10,7 +9,6 @@ import type {
   Product,
   UserProfile,
 } from './types';
-import { ADMIN_EMAIL, auth, db } from './firebase';
 import { SEED_ARTICLES, SEED_PRODUCTS, SEED_PROJECTS } from './data/seedData';
 import { TopHeader, UtilityRibbon, Footer } from './components/HeaderFooter';
 import { HomeView, AboutView } from './components/HomeAndAboutViews';
@@ -33,7 +31,7 @@ import { AdminDashboardView } from './components/AdminDashboardView';
 export default function App() {
   const [lang, setLang] = useState<Language>('fr');
   const [page, setPage] = useState<PageId>('home');
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
@@ -64,40 +62,50 @@ export default function App() {
     document.head.appendChild(script);
   }, []);
 
-  // Firebase Auth Readiness Gate
+  // Session restore from the PostgreSQL API
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-    });
-    return unsubscribe;
+    let active = true;
+    void api.auth
+      .me()
+      .then((currentUser) => {
+        if (active) setUser(currentUser);
+      })
+      .finally(() => {
+        if (active) setAuthReady(true);
+      });
+
+    const onAuthChanged = (event: Event) => {
+      const detail = (event as CustomEvent<AuthUser | null>).detail;
+      setUser(detail ?? null);
+    };
+    window.addEventListener('agrinex-auth-changed', onAuthChanged);
+    return () => {
+      active = false;
+      window.removeEventListener('agrinex-auth-changed', onAuthChanged);
+    };
   }, []);
 
-  const loadCatalogFromFirestore = useCallback(async () => {
+  const loadCatalog = useCallback(async () => {
     try {
-      const [prodSnap, projSnap, artSnap] = await Promise.all([
-        getDocs(query(collection(db, 'products'), limit(50))),
-        getDocs(query(collection(db, 'projects'), limit(30))),
-        getDocs(query(collection(db, 'articles'), limit(30))),
-      ]);
+      const data = await api.catalog.get();
 
-      if (!prodSnap.empty) {
-        setProducts(prodSnap.docs.map((d) => ({ ...(d.data() as Product), id: d.id })));
+      if (data.products.length > 0) {
+        setProducts(data.products);
       }
-      if (!projSnap.empty) {
-        setProjects(projSnap.docs.map((d) => ({ ...(d.data() as AgriProject), id: d.id })));
+      if (data.projects.length > 0) {
+        setProjects(data.projects);
       }
-      if (!artSnap.empty) {
-        setArticles(artSnap.docs.map((d) => ({ ...(d.data() as Article), id: d.id })));
+      if (data.articles.length > 0) {
+        setArticles(data.articles);
       }
     } catch {
-      // Keep baseline seeded catalog if Firestore collections have not yet been seeded
+      // Keep baseline seeded catalog if the PostgreSQL catalog is empty or unreachable
     }
   }, []);
 
   useEffect(() => {
-    void loadCatalogFromFirestore();
-  }, [loadCatalogFromFirestore]);
+    void loadCatalog();
+  }, [loadCatalog]);
 
   const handleSelectProduct = (prod: Product) => {
     setSelectedProduct(prod);
@@ -132,8 +140,7 @@ export default function App() {
   };
 
   const totalCartCount = cart.reduce((acc, c) => acc + c.quantity, 0);
-  const isAdmin =
-    Boolean(userProfile?.isAdmin) || (Boolean(user?.emailVerified) && user?.email === ADMIN_EMAIL);
+  const isAdmin = Boolean(userProfile?.isAdmin) || Boolean(user?.isAdmin);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F8F7F2] text-[#0D2537]">
@@ -238,7 +245,7 @@ export default function App() {
             products={products}
             projects={projects}
             articles={articles}
-            onRefreshCatalog={loadCatalogFromFirestore}
+            onRefreshCatalog={loadCatalog}
             onNavigateMember={() => setPage('member')}
           />
         )}

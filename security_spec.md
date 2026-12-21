@@ -1,7 +1,7 @@
 # AGRINEX Firestore Security Specification
 
 ## 1. Data Invariants
-- Every document in `users`, `orders`, `meetings`, and `leads` must belong to a verified authenticated UID (`request.auth.token.email_verified == true` and `userId/uid == request.auth.uid`), except authorized admin reads/updates (`jihaneelbakkali1994@gmail.com` with `email_verified == true` or explicit `/admins/{uid}` document).
+- Every document in `users`, `orders`, `meetings`, and `leads` must belong to a verified authenticated UID (`request.auth.token.email_verified == true` and `userId/uid == request.auth.uid`), except authorized admin reads/updates (`Agrinex.support1@gmail.com` with `email_verified == true` or explicit `/admins/{uid}` document).
 - Users cannot self-assign `isAdmin: true` or `verified: true` on `users/{uid}` create or update.
 - `orders` must start in `status: 'pending'` with `paymentMethod: 'cash_on_delivery'` and cannot skip states; once `delivered` or `cancelled`, non-admins cannot mutate the order.
 - `meetings` must start in `status: 'scheduled'`; once `completed` or `cancelled`, non-admins cannot mutate the meeting.

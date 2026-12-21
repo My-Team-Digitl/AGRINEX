@@ -256,7 +256,7 @@ export function Footer({
             </div>
             <div className="flex items-center gap-2">
               <Mail className="w-4 h-4 text-[#F2C94C] shrink-0" />
-              <span>jihaneelbakkali1994@gmail.com</span>
+              <span>Agrinex.support1@gmail.com</span>
             </div>
           </div>
         </div>

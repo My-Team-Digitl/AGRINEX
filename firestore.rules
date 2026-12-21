@@ -27,7 +27,7 @@ service cloud.firestore {
     }
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'jihaneelbakkali1994@gmail.com' ||
+        request.auth.token.email == 'Agrinex.support1@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }

@@ -9,18 +9,6 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  serverTimestamp,
-  setDoc,
-  where,
-} from 'firebase/firestore';
-import type { User } from 'firebase/auth';
 import type {
   Language,
   MeetingRecord,
@@ -28,18 +16,7 @@ import type {
   ProfileType,
   UserProfile,
 } from '../types';
-import {
-  ADMIN_EMAIL,
-  db,
-  handleFirestoreError,
-  loginWithEmail,
-  logoutUser,
-  OperationType,
-  registerWithEmail,
-  requestPasswordReset,
-  resendVerification,
-  signInWithGoogle,
-} from '../firebase';
+import { ADMIN_EMAIL, api, type AuthUser } from '../api';
 import {
   buildGoogleCalendarUrl,
   dispatchTransactionalEmail,
@@ -63,7 +40,7 @@ export function MemberPortalView({
   onProfileSaved,
 }: {
   lang: Language;
-  user: User | null;
+  user: AuthUser | null;
   authReady: boolean;
   onProfileSaved: (profile: UserProfile) => void;
 }) {
@@ -111,53 +88,38 @@ export function MemberPortalView({
 
     const loadMemberData = async () => {
       try {
-        const snap = await getDoc(doc(db, 'users', user.uid));
-        if (snap.exists()) {
-          const d = snap.data() as UserProfile;
-          setProfileType(d.profileType || 'investor');
-          setFullName(d.fullName || user.displayName || '');
-          setPhone(d.phone || '');
-          setCountry(d.country || 'Maroc');
-          setCity(d.city || 'Biougra');
-          setEntityType(d.entityType || 'physique');
-          setCompanyName(d.companyName || '');
-          setIdDocumentNumber(d.idDocumentNumber || '');
-          setBudgetRange(d.budgetRange || '200 000 – 1 000 000 MAD');
-          setSeeking(d.seeking || '');
-          setProfession(d.profession || '');
-          setServiceOffered(d.serviceOffered || '');
-          setSpecialty(d.specialty || '');
-          setWorkerCount(d.workerCount || '');
-          setVehicleType(d.vehicleType || 'Camion frigorifique');
-          setVehiclePlate(d.vehiclePlate || '');
-          setDriverLicenseNumber(d.driverLicenseNumber || '');
-          setCarteGriseRef(d.carteGriseRef || '');
-          setLicenseRef(d.licenseRef || '');
-          setAvailabilityHours(d.availabilityHours || '');
-          setServiceZones(d.serviceZones || '');
-          if (d.role && d.profileType === 'custom') setCustomRoleTitle(d.role);
-          if (d.customFields) {
-            const entries = Object.entries(d.customFields).map(([key, val]) => ({ key, val }));
-            if (entries.length > 0) setCustomRows(entries);
-          }
-          onProfileSaved(d);
+        const d = await api.profile.get();
+        setProfileType((d.profileType as ProfileType) || 'investor');
+        setFullName(d.fullName || user.displayName || '');
+        setPhone(d.phone || '');
+        setCountry(d.country || 'Maroc');
+        setCity(d.city || 'Biougra');
+        setEntityType(d.entityType || 'physique');
+        setCompanyName(d.companyName || '');
+        setIdDocumentNumber(d.idDocumentNumber || '');
+        setBudgetRange(d.budgetRange || '200 000 – 1 000 000 MAD');
+        setSeeking(d.seeking || '');
+        setProfession(d.profession || '');
+        setServiceOffered(d.serviceOffered || '');
+        setSpecialty(d.specialty || '');
+        setWorkerCount(d.workerCount || '');
+        setVehicleType(d.vehicleType || 'Camion frigorifique');
+        setVehiclePlate(d.vehiclePlate || '');
+        setDriverLicenseNumber(d.driverLicenseNumber || '');
+        setCarteGriseRef(d.carteGriseRef || '');
+        setLicenseRef(d.licenseRef || '');
+        setAvailabilityHours(d.availabilityHours || '');
+        setServiceZones(d.serviceZones || '');
+        if (d.role && d.profileType === 'custom') setCustomRoleTitle(d.role);
+        if (d.customFields) {
+          const entries = Object.entries(d.customFields).map(([key, val]) => ({ key, val }));
+          if (entries.length > 0) setCustomRows(entries);
         }
+        onProfileSaved(d);
 
-        const ordQ = query(
-          collection(db, 'orders'),
-          where('userId', '==', user.uid),
-          limit(20)
-        );
-        const ordSnap = await getDocs(ordQ);
-        setMyOrders(ordSnap.docs.map((x) => ({ ...(x.data() as OrderRecord), id: x.id })));
-
-        const mtgQ = query(
-          collection(db, 'meetings'),
-          where('userId', '==', user.uid),
-          limit(20)
-        );
-        const mtgSnap = await getDocs(mtgQ);
-        setMyMeetings(mtgSnap.docs.map((x) => ({ ...(x.data() as MeetingRecord), id: x.id })));
+        const [orders, meetings] = await Promise.all([api.orders.mine(), api.meetings.mine()]);
+        setMyOrders(orders);
+        setMyMeetings(meetings);
       } catch (err) {
         console.error('Member load error:', err);
       }
@@ -173,45 +135,25 @@ export function MemberPortalView({
     setAuthBusy(true);
     try {
       if (authMode === 'register') {
-        await registerWithEmail(email.trim(), password);
+        await api.auth.register(email.trim(), password);
         setAuthMessage(
           lang === 'fr'
-            ? 'Compte créé ! Un email de vérification vient d’être envoyé. Cliquez sur le lien reçu puis actualisez.'
-            : 'Account created! A verification email has been sent. Click the link then refresh.'
+            ? 'Compte créé ! Vous êtes maintenant connecté.'
+            : 'Account created! You are now signed in.'
         );
       } else if (authMode === 'login') {
-        await loginWithEmail(email.trim(), password);
+        await api.auth.login(email.trim(), password);
       } else {
-        await requestPasswordReset(email.trim());
+        await api.auth.requestPasswordReset(email.trim());
         setAuthMessage(
           lang === 'fr'
-            ? 'Email de réinitialisation du mot de passe envoyé.'
-            : 'Password reset email sent.'
+            ? 'Demande de réinitialisation enregistrée. Contactez l’administrateur si besoin.'
+            : 'Password reset request recorded. Contact the administrator if needed.'
         );
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('operation-not-allowed')) {
-        setAuthError(
-          lang === 'fr'
-            ? 'Activez le fournisseur Email/Mot de passe dans la console Firebase Authentication, ou utilisez "Continuer avec Google" ci-dessous.'
-            : 'Enable Email/Password sign-in in Firebase Console Authentication, or use "Continue with Google" below.'
-        );
-      } else {
-        setAuthError(msg);
-      }
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleGoogleSignIn = async () => {
-    setAuthError(null);
-    setAuthBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in error');
+      setAuthError(msg);
     } finally {
       setAuthBusy(false);
     }
@@ -229,8 +171,6 @@ export function MemberPortalView({
     setSavingProfile(true);
     setProfileSavedMsg(null);
     try {
-      const docRef = doc(db, 'users', user.uid);
-      const existingSnap = await getDoc(docRef);
       const customFieldsMap: Record<string, string> = {};
       customRows.forEach((r) => {
         if (r.key.trim() && r.val.trim()) {
@@ -241,8 +181,6 @@ export function MemberPortalView({
       const roleLabel = profileType === 'custom' ? customRoleTitle.trim() || 'custom' : profileType;
 
       const basePayload = {
-        uid: user.uid,
-        email: (user.email || email || '').trim(),
         fullName: fullName.trim(),
         phone: phone.trim(),
         profileType,
@@ -266,29 +204,10 @@ export function MemberPortalView({
         country: country.trim(),
         city: city.trim(),
         customFields: customFieldsMap,
-        updatedAt: serverTimestamp(),
       };
 
-      if (!existingSnap.exists()) {
-        await setDoc(docRef, {
-          ...basePayload,
-          isAdmin: false,
-          verified: false,
-          createdAt: serverTimestamp(),
-        }).catch((err) => handleFirestoreError(err, OperationType.CREATE, `users/${user.uid}`));
-      } else {
-        await setDoc(docRef, basePayload, { merge: true }).catch((err) =>
-          handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`)
-        );
-      }
-
-      onProfileSaved({
-        ...basePayload,
-        isAdmin: existingSnap.exists()
-          ? Boolean(existingSnap.data().isAdmin)
-          : user.email === ADMIN_EMAIL,
-        verified: existingSnap.exists() ? Boolean(existingSnap.data().verified) : false,
-      });
+      const savedProfile = await api.profile.save(basePayload);
+      onProfileSaved(savedProfile);
 
       await dispatchTransactionalEmail(
         'profile_submission',
@@ -335,27 +254,6 @@ export function MemberPortalView({
                     ? 'Réinitialiser le mot de passe'
                     : 'Reset your password'}
             </h1>
-          </div>
-
-          <button
-            onClick={handleGoogleSignIn}
-            disabled={authBusy}
-            className="w-full py-2.5 px-4 rounded-lg border border-[#C49A6C]/50 bg-[#F8F7F2] hover:bg-white text-sm font-semibold text-[#0D2537] flex items-center justify-center gap-2.5 transition-colors"
-          >
-            <span className="w-4 h-4 rounded-full bg-[#0D2537] text-[#F2C94C] text-[10px] font-bold flex items-center justify-center">
-              G
-            </span>
-            <span>
-              {lang === 'fr'
-                ? 'Continuer avec Google (Vérifié instantanément)'
-                : 'Continue with Google'}
-            </span>
-          </button>
-
-          <div className="flex items-center gap-3 text-xs text-[#0D2537]/45">
-            <div className="h-px flex-1 bg-[#C49A6C]/25" />
-            <span>{lang === 'fr' ? 'ou par Email' : 'or via Email'}</span>
-            <div className="h-px flex-1 bg-[#C49A6C]/25" />
           </div>
 
           {authError && (
@@ -453,44 +351,13 @@ export function MemberPortalView({
         </div>
 
         <button
-          onClick={() => void logoutUser()}
+          onClick={() => void api.auth.logout()}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#C49A6C]/45 text-xs font-semibold text-[#0D2537] hover:bg-[#F8F7F2] self-start sm:self-auto"
         >
           <LogOut className="w-4 h-4" />
           <span>{lang === 'fr' ? 'Déconnexion' : 'Sign out'}</span>
         </button>
       </div>
-
-      {!user.emailVerified && (
-        <div className="bg-[#F2C94C]/25 border border-[#C49A6C]/50 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 text-sm text-[#0D2537]">
-            <p className="font-semibold">
-              {lang === 'fr'
-                ? 'Confirmez votre adresse email pour activer la sauvegarde de votre dossier.'
-                : 'Confirm your email address to enable profile & order saving.'}
-            </p>
-            <p className="text-xs text-[#0D2537]/75">
-              {lang === 'fr'
-                ? 'Consultez votre boîte de réception puis cliquez sur "Actualiser".'
-                : 'Check your inbox and click "Refresh status".'}
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => void resendVerification(user)}
-              className="px-3.5 py-2 rounded-lg bg-white border border-[#C49A6C]/45 text-xs font-semibold"
-            >
-              {lang === 'fr' ? 'Renvoyer email' : 'Resend email'}
-            </button>
-            <button
-              onClick={() => void user.reload().then(() => window.location.reload())}
-              className="px-3.5 py-2 rounded-lg bg-[#0D2537] text-white text-xs font-semibold"
-            >
-              {lang === 'fr' ? 'J’ai vérifié (Actualiser)' : 'Verified (Refresh)'}
-            </button>
-          </div>
-        </div>
-      )}
 
       <form
         onSubmit={handleSaveProfile}
