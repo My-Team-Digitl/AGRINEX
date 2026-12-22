@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { Menu, X, MapPin, Clock, Phone, Mail, Shield, MessageCircle, Globe, ShoppingBag } from 'lucide-react';
 import { AgrinexLogo } from './Logo';
 import type { Language, PageId } from '../types';
-import { copy } from '../utils/i18n';
+import { LANGUAGES, copy, pick } from '../utils/i18n';
 import { dispatchTransactionalEmail } from '../utils/exports';
 
 export function TopHeader({
   lang,
+  onChangeLang,
   currentPage,
   onNavigate,
   isSignedIn,
 }: {
   lang: Language;
+  onChangeLang: (lang: Language) => void;
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
   isSignedIn: boolean;
@@ -40,13 +42,16 @@ export function TopHeader({
         <button
           onClick={() => go('home')}
           className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D2537] rounded-md"
-          aria-label="AGRINEX Accueil"
+          aria-label={pick(lang, 'AGRINEX Accueil', 'AGRINEX Home', 'AGRINEX الرئيسية')}
         >
           <AgrinexLogo size={32} />
         </button>
 
         {/* Zone 2: 5 concise single-line nav links */}
-        <nav className="hidden md:flex items-center gap-6" aria-label="Navigation principale">
+        <nav
+          className="hidden md:flex items-center gap-6"
+          aria-label={pick(lang, 'Navigation principale', 'Main navigation', 'التنقل الرئيسي')}
+        >
           {navItems.map((item) => {
             const active =
               currentPage === item.id || (item.id === 'catalog' && currentPage === 'product');
@@ -77,7 +82,7 @@ export function TopHeader({
           <button
             onClick={() => setMobileOpen((v) => !v)}
             className="md:hidden p-2 rounded-lg border border-[#C49A6C]/40 text-[#0D2537]"
-            aria-label="Menu"
+            aria-label={pick(lang, 'Menu', 'Menu', 'القائمة')}
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -91,7 +96,7 @@ export function TopHeader({
             <button
               key={item.id}
               onClick={() => go(item.id)}
-              className="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-[#0D2537] hover:bg-white"
+              className="block w-full text-start px-3 py-2.5 rounded-lg text-sm font-medium text-[#0D2537] hover:bg-white"
             >
               {item.label}
             </button>
@@ -122,6 +127,33 @@ export function TopHeader({
               {t.subNav.admin}
             </button>
           </div>
+          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C49A6C]/25">
+            <span className="text-xs font-medium text-[#0D2537]/70">
+              {pick(lang, 'Langue', 'Language', 'اللغة')}
+            </span>
+            <div
+              className="inline-flex items-center rounded-md border border-[#C49A6C]/35 text-[#0D2537] font-medium overflow-hidden shrink-0"
+              role="group"
+              aria-label={pick(lang, 'Choisir la langue', 'Choose language', 'اختر اللغة')}
+            >
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  onClick={() => onChangeLang(l.id)}
+                  aria-pressed={lang === l.id}
+                  title={l.native}
+                  className={`px-3 py-1.5 text-xs transition-colors whitespace-nowrap ${
+                    lang === l.id
+                      ? 'bg-[#0D2537] text-[#F8F7F2] font-semibold'
+                      : 'hover:bg-white text-[#0D2537]/75'
+                  }`}
+                >
+                  {l.short}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             onClick={() => go('member')}
             className="w-full py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-sm font-medium"
@@ -136,7 +168,7 @@ export function TopHeader({
 
 export function UtilityRibbon({
   lang,
-  onToggleLang,
+  onChangeLang,
   currentPage,
   onNavigate,
   cartCount,
@@ -144,7 +176,7 @@ export function UtilityRibbon({
   isAdmin,
 }: {
   lang: Language;
-  onToggleLang: () => void;
+  onChangeLang: (lang: Language) => void;
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
   cartCount: number;
@@ -156,7 +188,10 @@ export function UtilityRibbon({
     { id: 'pricing', label: t.subNav.pricing },
     { id: 'faq', label: t.subNav.faq },
     { id: 'blog', label: t.subNav.blog },
-    { id: 'admin', label: isAdmin ? `${t.subNav.admin} · Accès` : t.subNav.admin },
+    {
+      id: 'admin',
+      label: isAdmin ? `${t.subNav.admin} · ${pick(lang, 'Accès', 'Access', 'دخول')}` : t.subNav.admin,
+    },
   ];
 
   return (
@@ -179,13 +214,31 @@ export function UtilityRibbon({
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <button
-            onClick={onToggleLang}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-[#C49A6C]/35 text-[#0D2537] font-medium hover:bg-[#F8F7F2] transition-colors whitespace-nowrap shrink-0"
+          <div
+            className="inline-flex items-center rounded-md border border-[#C49A6C]/35 text-[#0D2537] font-medium overflow-hidden shrink-0"
+            role="group"
+            aria-label={pick(lang, 'Choisir la langue', 'Choose language', 'اختر اللغة')}
           >
-            <Globe className="w-3.5 h-3.5 text-[#688B44]" />
-            <span>{lang === 'fr' ? 'FR / EN' : 'EN / FR'}</span>
-          </button>
+            <span className="px-2 py-1 bg-[#F8F7F2] text-[#688B44]" aria-hidden="true">
+              <Globe className="w-3.5 h-3.5" />
+            </span>
+            {LANGUAGES.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => onChangeLang(l.id)}
+                aria-pressed={lang === l.id}
+                title={l.native}
+                className={`px-2 py-1 transition-colors whitespace-nowrap ${
+                  lang === l.id
+                    ? 'bg-[#0D2537] text-[#F8F7F2] font-semibold'
+                    : 'hover:bg-[#F8F7F2] text-[#0D2537]/75'
+                }`}
+              >
+                {l.short}
+              </button>
+            ))}
+          </div>
 
           <button
             onClick={onOpenCart}
@@ -218,8 +271,18 @@ export function Footer({
     await dispatchTransactionalEmail(
       'newsletter',
       newsletterEmail.trim(),
-      'Inscription Newsletter AGRINEX',
-      `Nouvel abonné newsletter: ${newsletterEmail.trim()}`
+      pick(
+        lang,
+        'Inscription Newsletter AGRINEX',
+        'AGRINEX Newsletter Subscription',
+        'الاشتراك في نشرة AGRINEX'
+      ),
+      pick(
+        lang,
+        `Nouvel abonné newsletter: ${newsletterEmail.trim()}`,
+        `New newsletter subscriber: ${newsletterEmail.trim()}`,
+        `مشترك جديد في النشرة: ${newsletterEmail.trim()}`
+      )
     );
     setNewsletterDone(true);
     setNewsletterEmail('');
@@ -233,21 +296,24 @@ export function Footer({
           <AgrinexLogo dark size={32} />
           <p className="text-xs font-medium text-[#F2C94C]">Easy to Invest. Safe to Grow.</p>
           <p className="text-sm text-[#F8F7F2]/75 leading-relaxed">
-            {lang === 'fr'
-              ? 'Tiers de confiance institutionnel reliant investisseurs Maroc & Europe, porteurs de projets, techniciens et logistique à Biougra et Chtouka-Aït Baha.'
-              : 'Institutional third-party partner connecting Morocco & EU investors, audited agricultural estates, technicians, and cold-chain logistics.'}
+            {pick(lang, 'Tiers de confiance institutionnel reliant investisseurs Maroc & Europe, porteurs de projets, techniciens et logistique à Biougra et Chtouka-Aït Baha.', 'Institutional third-party partner connecting Morocco & EU investors, audited agricultural estates, technicians, and cold-chain logistics.', 'طرف ثالث مؤسسي موثوق يربط المستثمرين من المغرب وأوروبا وحاملي المشاريع والتقنيين واللوجستيك في بيوكرى وشتوكة أيت باها.')}
           </p>
           <div className="space-y-2 text-xs text-[#F8F7F2]/80 pt-1">
             <div className="flex items-start gap-2">
               <MapPin className="w-4 h-4 text-[#F2C94C] shrink-0 mt-0.5" />
-              <span>Avenue Mohammed V, Quartier Administratif, 87200 Biougra, Chtouka-Aït Baha, Maroc</span>
+              <span>
+                {pick(
+                  lang,
+                  'Avenue Mohammed V, Quartier Administratif, 87200 Biougra, Chtouka-Aït Baha, Maroc',
+                  'Avenue Mohammed V, Administrative District, 87200 Biougra, Chtouka-Ait Baha, Morocco',
+                  'شارع محمد الخامس، الحي الإداري، 87200 بيوكرى، شتوكة أيت باها، المغرب'
+                )}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-[#F2C94C] shrink-0" />
               <span>
-                {lang === 'fr'
-                  ? 'Lun – Ven : 08h30 – 18h00 · Sam : 09h00 – 13h00'
-                  : 'Mon – Fri: 08:30 – 18:00 · Sat: 09:00 – 13:00'}
+                {pick(lang, 'Lun – Ven : 08h30 – 18h00 · Sam : 09h00 – 13h00', 'Mon – Fri: 08:30 – 18:00 · Sat: 09:00 – 13:00', 'الإثنين – الجمعة: 08:30 – 18:00 · السبت: 09:00 – 13:00')}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -264,18 +330,18 @@ export function Footer({
         {/* Col 2: Navigation & Guides */}
         <div>
           <h3 className="text-sm font-semibold text-[#F2C94C] mb-4">
-            {lang === 'fr' ? 'Navigation Plateforme' : 'Platform Navigation'}
+            {pick(lang, 'Navigation Plateforme', 'Platform Navigation', 'التنقل في المنصة')}
           </h3>
           <ul className="space-y-2.5 text-sm text-[#F8F7F2]/80">
             {[
-              { id: 'home' as PageId, fr: 'Accueil & Carte Biougra', en: 'Home & Biougra Map' },
-              { id: 'services' as PageId, fr: 'Services & Réunions', en: 'Services & Meetings' },
-              { id: 'catalog' as PageId, fr: 'Catalogue Intrants & Études', en: 'Marketplace & Studies' },
-              { id: 'pricing' as PageId, fr: 'Tarifs & Commissions', en: 'Pricing & Fees' },
-              { id: 'about' as PageId, fr: 'À propos & Études de cas', en: 'About & Case Studies' },
-              { id: 'blog' as PageId, fr: 'Blog Agritech', en: 'Agritech Insights' },
-              { id: 'faq' as PageId, fr: 'Questions Fréquentes (FAQ)', en: 'FAQ' },
-              { id: 'member' as PageId, fr: 'Inscription Multi-Profils', en: 'Multi-Profile Sign Up' },
+              { id: 'home' as PageId, fr: 'Accueil & Carte Biougra', en: 'Home & Biougra Map', ar: 'الرئيسية وخريطة بيوكرى' },
+              { id: 'services' as PageId, fr: 'Services & Réunions', en: 'Services & Meetings', ar: 'الخدمات والاجتماعات' },
+              { id: 'catalog' as PageId, fr: 'Catalogue Intrants & Études', en: 'Marketplace & Studies', ar: 'الكتالوج والدراسات' },
+              { id: 'pricing' as PageId, fr: 'Tarifs & Commissions', en: 'Pricing & Fees', ar: 'الأسعار والعمولات' },
+              { id: 'about' as PageId, fr: 'À propos & Études de cas', en: 'About & Case Studies', ar: 'من نحن ودراسات الحالة' },
+              { id: 'blog' as PageId, fr: 'Blog Agritech', en: 'Agritech Insights', ar: 'مدونة التكنولوجيا الفلاحية' },
+              { id: 'faq' as PageId, fr: 'Questions Fréquentes (FAQ)', en: 'FAQ', ar: 'الأسئلة الشائعة' },
+              { id: 'member' as PageId, fr: 'Inscription Multi-Profils', en: 'Multi-Profile Sign Up', ar: 'التسجيل متعدد الملفات' },
             ].map((item) => (
               <li key={item.id}>
                 <button
@@ -283,9 +349,9 @@ export function Footer({
                     onNavigate(item.id);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
-                  className="hover:text-[#F2C94C] transition-colors text-left"
+                  className="hover:text-[#F2C94C] transition-colors text-start"
                 >
-                  {lang === 'fr' ? item.fr : item.en}
+                  {pick(lang, item.fr, item.en, item.ar)}
                 </button>
               </li>
             ))}
@@ -295,21 +361,17 @@ export function Footer({
         {/* Col 3: Privacy & Legal */}
         <div>
           <h3 className="text-sm font-semibold text-[#F2C94C] mb-4">
-            {lang === 'fr' ? 'Confidentialité & Légal' : 'Privacy & Legal'}
+            {pick(lang, 'Confidentialité & Légal', 'Privacy & Legal', 'الخصوصية والقانوني')}
           </h3>
           <div className="p-3.5 rounded-lg bg-white/5 border border-white/10 space-y-2.5 text-xs text-[#F8F7F2]/80 mb-4">
             <div className="flex items-center gap-2 font-semibold text-[#F8F7F2]">
               <Shield className="w-4 h-4 text-[#688B44]" />
               <span>
-                {lang === 'fr'
-                  ? 'Protection des Données Personnelles'
-                  : 'Privacy of Personal Information'}
+                {pick(lang, 'Protection des Données Personnelles', 'Privacy of Personal Information', 'حماية البيانات الشخصية')}
               </span>
             </div>
             <p className="leading-relaxed">
-              {lang === 'fr'
-                ? 'Vos pièces d’identité (CIN, Passeport, Carte Grise, Permis) sont chiffrées, isolées et utilisées exclusivement pour la vérification de conformité (Loi 09-08 Maroc & RGPD UE).'
-                : 'Your identity and vehicle documents (ID, Passport, Registration, License) are isolated and strictly used for compliance verification (Morocco Law 09-08 & EU GDPR).'}
+              {pick(lang, 'Vos pièces d’identité (CIN, Passeport, Carte Grise, Permis) sont chiffrées, isolées et utilisées exclusivement pour la vérification de conformité (Loi 09-08 Maroc & RGPD UE).', 'Your identity and vehicle documents (ID, Passport, Registration, License) are isolated and strictly used for compliance verification (Morocco Law 09-08 & EU GDPR).', 'وثائق هويتك (البطاقة الوطنية، جواز السفر، البطاقة الرمادية، رخصة السياقة) مشفرة ومعزولة وتُستخدم حصرياً للتحقق من المطابقة (القانون 09-08 المغربي واللائحة الأوروبية GDPR).')}
             </p>
             <button
               onClick={() => {
@@ -318,9 +380,7 @@ export function Footer({
               }}
               className="text-[#F2C94C] underline hover:opacity-85"
             >
-              {lang === 'fr'
-                ? 'Lire la politique complète & mentions légales'
-                : 'Read full privacy policy & legal notice'}
+              {pick(lang, 'Lire la politique complète & mentions légales', 'Read full privacy policy & legal notice', 'اقرأ السياسة الكاملة والإشعارات القانونية')}
             </button>
           </div>
           <div className="flex flex-wrap gap-3 text-xs">
@@ -347,12 +407,10 @@ export function Footer({
         {/* Col 4: Newsletter */}
         <div>
           <h3 className="text-sm font-semibold text-[#F2C94C] mb-4">
-            {lang === 'fr' ? 'Bulletin Opportunités Biougra' : 'Biougra Opportunities Brief'}
+            {pick(lang, 'Bulletin Opportunités Biougra', 'Biougra Opportunities Brief', 'نشرة فرص بيوكرى')}
           </h3>
           <p className="text-xs text-[#F8F7F2]/75 leading-relaxed mb-4">
-            {lang === 'fr'
-              ? 'Recevez chaque mois les nouveaux projets audités à Chtouka-Aït Baha et les analyses de rentabilité export.'
-              : 'Receive monthly audited projects in Chtouka-Ait Baha and export profitability briefs.'}
+            {pick(lang, 'Recevez chaque mois les nouveaux projets audités à Chtouka-Aït Baha et les analyses de rentabilité export.', 'Receive monthly audited projects in Chtouka-Ait Baha and export profitability briefs.', 'تلقَّ شهرياً المشاريع المدققة الجديدة في شتوكة أيت باها وتحليلات مردودية التصدير.')}
           </p>
           <form onSubmit={handleNewsletter} className="space-y-2.5">
             <input
@@ -360,21 +418,19 @@ export function Footer({
               required
               value={newsletterEmail}
               onChange={(e) => setNewsletterEmail(e.target.value)}
-              placeholder={lang === 'fr' ? 'Votre email professionnel' : 'Your business email'}
+              placeholder={pick(lang, 'Votre email professionnel', 'Your business email', 'بريدك المهني')}
               className="w-full px-3 py-2.5 rounded-lg bg-white/10 border border-white/20 text-sm text-[#F8F7F2] placeholder:text-[#F8F7F2]/50 focus:outline-none focus:border-[#F2C94C]"
             />
             <button
               type="submit"
               className="w-full py-2.5 rounded-lg bg-[#F2C94C] text-[#0D2537] text-sm font-semibold hover:bg-[#F2C94C]/90 transition-colors"
             >
-              {lang === 'fr' ? 'S’abonner à la veille' : 'Subscribe to Brief'}
+              {pick(lang, 'S’abonner à la veille', 'Subscribe to Brief', 'اشترك في النشرة')}
             </button>
           </form>
           {newsletterDone && (
             <p className="text-xs text-[#F2C94C] mt-2">
-              {lang === 'fr'
-                ? 'Inscription enregistrée. Notification transmise.'
-                : 'Subscription recorded. Notification sent.'}
+              {pick(lang, 'Inscription enregistrée. Notification transmise.', 'Subscription recorded. Notification sent.', 'تم تسجيل الاشتراك. تم إرسال الإشعار.')}
             </p>
           )}
         </div>
@@ -385,10 +441,10 @@ export function Footer({
           <span>© {new Date().getFullYear()} AGRINEX — Biougra · Chtouka-Aït Baha · Morocco.</span>
           <div className="flex items-center gap-4">
             <button onClick={() => onNavigate('privacy')} className="hover:text-[#F8F7F2]">
-              {lang === 'fr' ? 'Mentions légales & RGPD' : 'Legal & Privacy'}
+              {pick(lang, 'Mentions légales & RGPD', 'Legal & Privacy', 'الإشعارات القانونية وGDPR')}
             </button>
             <button onClick={() => onNavigate('contact')} className="hover:text-[#F8F7F2]">
-              {lang === 'fr' ? 'Support B2B' : 'B2B Support'}
+              {pick(lang, 'Support B2B', 'B2B Support', 'دعم B2B')}
             </button>
           </div>
         </div>

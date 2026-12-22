@@ -8,6 +8,14 @@
     color: #0D2537;
   }
 
+  html[lang='ar'] {
+    font-family: 'Cairo', 'Noto Kufi Arabic', 'Outfit', system-ui, sans-serif;
+  }
+
+  html[lang='ar'] .font-mono {
+    font-family: 'JetBrains Mono', 'Cairo', ui-monospace, SFMono-Regular, monospace;
+  }
+
   .font-mono {
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   }

@@ -213,8 +213,10 @@ function productFromRow(row: Record<string, any>) {
     id: row.id,
     titleFr: row.title_fr,
     titleEn: row.title_en || '',
+    titleAr: row.title_ar || '',
     descriptionFr: row.description_fr || '',
     descriptionEn: row.description_en || '',
+    descriptionAr: row.description_ar || '',
     productType: row.product_type,
     category: row.category,
     location: row.location,
@@ -234,9 +236,12 @@ function projectFromRow(row: Record<string, any>) {
     id: row.id,
     titleFr: row.title_fr,
     titleEn: row.title_en || '',
+    titleAr: row.title_ar || '',
     summaryFr: row.summary_fr || '',
     summaryEn: row.summary_en || '',
+    summaryAr: row.summary_ar || '',
     category: row.category,
+    categoryAr: row.category_ar || '',
     location: row.location,
     lat: Number(row.lat),
     lng: Number(row.lng),
@@ -255,11 +260,15 @@ function articleFromRow(row: Record<string, any>) {
     id: row.id,
     titleFr: row.title_fr,
     titleEn: row.title_en || '',
+    titleAr: row.title_ar || '',
     excerptFr: row.excerpt_fr || '',
     excerptEn: row.excerpt_en || '',
+    excerptAr: row.excerpt_ar || '',
     contentFr: row.content_fr || '',
     contentEn: row.content_en || '',
+    contentAr: row.content_ar || '',
     category: row.category,
+    categoryAr: row.category_ar || '',
     readTime: row.read_time || '',
     imageUrl: row.image_url || '',
     publishedAt: row.published_at || '',
@@ -366,12 +375,14 @@ async function upsertProduct(id: string, body: Record<string, any>) {
   const colors = Array.isArray(body.colors) ? body.colors.map((c: unknown) => str(c, 60)) : [];
   const result = await pool.query(
     `INSERT INTO products
-      (id, title_fr, title_en, description_fr, description_en, product_type, category, location,
+      (id, title_fr, title_en, title_ar, description_fr, description_en, description_ar,
+       product_type, category, location,
        price_mad, stock, sizes, colors, image_url, featured, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW())
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,NOW(),NOW())
      ON CONFLICT (id) DO UPDATE SET
-       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en, title_ar = EXCLUDED.title_ar,
        description_fr = EXCLUDED.description_fr, description_en = EXCLUDED.description_en,
+       description_ar = EXCLUDED.description_ar,
        product_type = EXCLUDED.product_type, category = EXCLUDED.category,
        location = EXCLUDED.location, price_mad = EXCLUDED.price_mad, stock = EXCLUDED.stock,
        sizes = EXCLUDED.sizes, colors = EXCLUDED.colors, image_url = EXCLUDED.image_url,
@@ -381,8 +392,10 @@ async function upsertProduct(id: string, body: Record<string, any>) {
       id,
       titleFr,
       str(body.titleEn, 180, titleFr),
+      str(body.titleAr, 180),
       str(body.descriptionFr, 2000),
       str(body.descriptionEn, 2000),
+      str(body.descriptionAr, 2000),
       productType,
       category,
       str(body.location, 120, 'Biougra Centre'),
@@ -403,13 +416,16 @@ async function upsertProject(id: string, body: Record<string, any>) {
   const auditStatus = body.auditStatus === 'in_review' ? 'in_review' : 'audited';
   const result = await pool.query(
     `INSERT INTO projects
-      (id, title_fr, title_en, summary_fr, summary_en, category, location, lat, lng,
+      (id, title_fr, title_en, title_ar, summary_fr, summary_en, summary_ar,
+       category, category_ar, location, lat, lng,
        min_budget_mad, projected_roi, hectares, audit_status, image_url, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),NOW())
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,NOW(),NOW())
      ON CONFLICT (id) DO UPDATE SET
-       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en, title_ar = EXCLUDED.title_ar,
        summary_fr = EXCLUDED.summary_fr, summary_en = EXCLUDED.summary_en,
-       category = EXCLUDED.category, location = EXCLUDED.location,
+       summary_ar = EXCLUDED.summary_ar,
+       category = EXCLUDED.category, category_ar = EXCLUDED.category_ar,
+       location = EXCLUDED.location,
        lat = EXCLUDED.lat, lng = EXCLUDED.lng, min_budget_mad = EXCLUDED.min_budget_mad,
        projected_roi = EXCLUDED.projected_roi, hectares = EXCLUDED.hectares,
        audit_status = EXCLUDED.audit_status, image_url = EXCLUDED.image_url, updated_at = NOW()
@@ -418,9 +434,12 @@ async function upsertProject(id: string, body: Record<string, any>) {
       id,
       titleFr,
       str(body.titleEn, 180, titleFr),
+      str(body.titleAr, 180),
       str(body.summaryFr, 2000),
       str(body.summaryEn, 2000),
+      str(body.summaryAr, 2000),
       str(body.category, 100, 'Projet agricole'),
+      str(body.categoryAr, 100),
       str(body.location, 120, 'Biougra Centre'),
       toNumber(body.lat, 30.2144),
       toNumber(body.lng, -9.3708),
@@ -439,25 +458,33 @@ async function upsertArticle(id: string, body: Record<string, any>) {
   if (!titleFr) throw httpError(400, 'titleFr is required');
   const result = await pool.query(
     `INSERT INTO articles
-      (id, title_fr, title_en, excerpt_fr, excerpt_en, content_fr, content_en,
-       category, read_time, image_url, published_at, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW(),NOW())
+      (id, title_fr, title_en, title_ar, excerpt_fr, excerpt_en, excerpt_ar,
+       content_fr, content_en, content_ar, category, category_ar,
+       read_time, image_url, published_at, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW(),NOW())
      ON CONFLICT (id) DO UPDATE SET
-       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en,
+       title_fr = EXCLUDED.title_fr, title_en = EXCLUDED.title_en, title_ar = EXCLUDED.title_ar,
        excerpt_fr = EXCLUDED.excerpt_fr, excerpt_en = EXCLUDED.excerpt_en,
+       excerpt_ar = EXCLUDED.excerpt_ar,
        content_fr = EXCLUDED.content_fr, content_en = EXCLUDED.content_en,
-       category = EXCLUDED.category, read_time = EXCLUDED.read_time,
+       content_ar = EXCLUDED.content_ar,
+       category = EXCLUDED.category, category_ar = EXCLUDED.category_ar,
+       read_time = EXCLUDED.read_time,
        image_url = EXCLUDED.image_url, published_at = EXCLUDED.published_at, updated_at = NOW()
      RETURNING *`,
     [
       id,
       titleFr,
       str(body.titleEn, 200, titleFr),
+      str(body.titleAr, 200),
       str(body.excerptFr, 500),
       str(body.excerptEn, 500),
+      str(body.excerptAr, 500),
       str(body.contentFr, 10000),
       str(body.contentEn, 10000),
+      str(body.contentAr, 10000),
       str(body.category, 80, 'Actualités'),
+      str(body.categoryAr, 80),
       str(body.readTime, 30, '5 min'),
       str(body.imageUrl, 500),
       str(body.publishedAt, 30, new Date().toISOString().slice(0, 10)),

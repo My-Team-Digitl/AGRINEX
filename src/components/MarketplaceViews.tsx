@@ -23,8 +23,8 @@ import type {
   PageId,
   Product,
 } from '../types';
-import { LOCATIONS } from '../data/seedData';
-import { tField } from '../utils/i18n';
+import { LOCATIONS, locLabel } from '../data/seedData';
+import { pick, productCategoryLabel, tField } from '../utils/i18n';
 import { dispatchTransactionalEmail, generateOrderInvoicePdf } from '../utils/exports';
 
 export function CatalogView({
@@ -41,14 +41,14 @@ export function CatalogView({
   const [location, setLocation] = useState('Toutes les zones');
   const [maxPrice, setMaxPrice] = useState<number>(25000);
 
-  const categories: { id: string; fr: string; en: string }[] = [
-    { id: 'all', fr: 'Toutes catégories', en: 'All categories' },
-    { id: 'engrais', fr: 'Engrais', en: 'Fertilizers' },
-    { id: 'semences', fr: 'Semences (Seeds)', en: 'Certified Seeds' },
-    { id: 'irrigation', fr: 'Outils & Irrigation', en: 'Tools & Irrigation' },
-    { id: 'transport', fr: 'Transport Frigo', en: 'Cold Transport' },
-    { id: 'etudes', fr: 'Études Numériques', en: 'Digital Studies' },
-    { id: 'abonnements', fr: 'Abonnements Suivi', en: 'Monitoring Plans' },
+  const categories: { id: string; fr: string; en: string; ar: string }[] = [
+    { id: 'all', fr: 'Toutes catégories', en: 'All categories', ar: 'جميع الفئات' },
+    { id: 'engrais', fr: 'Engrais', en: 'Fertilizers', ar: 'الأسمدة' },
+    { id: 'semences', fr: 'Semences (Seeds)', en: 'Certified Seeds', ar: 'البذور المعتمدة' },
+    { id: 'irrigation', fr: 'Outils & Irrigation', en: 'Tools & Irrigation', ar: 'الأدوات والسقي' },
+    { id: 'transport', fr: 'Transport Frigo', en: 'Cold Transport', ar: 'النقل المبرد' },
+    { id: 'etudes', fr: 'Études Numériques', en: 'Digital Studies', ar: 'الدراسات الرقمية' },
+    { id: 'abonnements', fr: 'Abonnements Suivi', en: 'Monitoring Plans', ar: 'اشتراكات المتابعة' },
   ];
 
   const filtered = products.filter((p) => {
@@ -57,7 +57,8 @@ export function CatalogView({
     if (p.priceMad > maxPrice) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
-      const hay = `${p.titleFr} ${p.titleEn} ${p.descriptionFr} ${p.location}`.toLowerCase();
+      const hay =
+        `${p.titleFr} ${p.titleEn} ${p.titleAr ?? ''} ${p.descriptionFr} ${p.descriptionEn} ${p.descriptionAr ?? ''} ${p.location}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -68,18 +69,14 @@ export function CatalogView({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#688B44] mb-1">
-            {lang === 'fr' ? 'Catalogue B2B AGRINEX' : 'AGRINEX B2B Marketplace'}
+            {pick(lang, 'Catalogue B2B AGRINEX', 'AGRINEX B2B Marketplace', 'كتالوج AGRINEX B2B')}
           </p>
           <h1 className="text-3xl font-bold text-[#0D2537]">
-            {lang === 'fr'
-              ? 'Intrants agricoles, outils, transport & études'
-              : 'Agricultural inputs, equipment, freight & studies'}
+            {pick(lang, 'Intrants agricoles, outils, transport & études', 'Agricultural inputs, equipment, freight & studies', 'المدخلات الفلاحية والأدوات والنقل والدراسات')}
           </h1>
         </div>
         <p className="text-xs text-[#0D2537]/70">
-          {lang === 'fr'
-            ? 'Paiement sécurisé Cash on Delivery · Facture PDF instantanée'
-            : 'Verified Cash on Delivery · Instant PDF Invoice'}
+          {pick(lang, 'Paiement sécurisé Cash on Delivery · Facture PDF instantanée', 'Verified Cash on Delivery · Instant PDF Invoice', 'دفع آمن عند التسليم · فاتورة PDF فورية')}
         </p>
       </div>
 
@@ -87,23 +84,23 @@ export function CatalogView({
       <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-5 grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
         <div>
           <label className="block text-xs font-medium text-[#0D2537]/70 mb-1.5">
-            {lang === 'fr' ? 'Recherche' : 'Search'}
+            {pick(lang, 'Recherche', 'Search', 'البحث')}
           </label>
           <div className="relative">
-            <Search className="w-4 h-4 text-[#0D2537]/45 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#0D2537]/45 absolute start-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === 'fr' ? 'Engrais, tomate, camion...' : 'NPK, seeds, truck...'}
-              className="w-full pl-9 pr-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm focus:outline-none focus:border-[#0D2537]"
+              placeholder={pick(lang, 'Engrais, tomate, camion...', 'NPK, seeds, truck...', 'أسمدة، طماطم، شاحنة...')}
+              className="w-full ps-9 pe-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm focus:outline-none focus:border-[#0D2537]"
             />
           </div>
         </div>
 
         <div>
           <label className="block text-xs font-medium text-[#0D2537]/70 mb-1.5">
-            {lang === 'fr' ? 'Catégorie' : 'Category'}
+            {pick(lang, 'Catégorie', 'Category', 'الفئة')}
           </label>
           <select
             value={category}
@@ -112,7 +109,7 @@ export function CatalogView({
           >
             {categories.map((c) => (
               <option key={c.id} value={c.id}>
-                {lang === 'fr' ? c.fr : c.en}
+                {pick(lang, c.fr, c.en, c.ar)}
               </option>
             ))}
           </select>
@@ -120,7 +117,7 @@ export function CatalogView({
 
         <div>
           <label className="block text-xs font-medium text-[#0D2537]/70 mb-1.5">
-            {lang === 'fr' ? 'Localisation' : 'Location'}
+            {pick(lang, 'Localisation', 'Location', 'الموقع')}
           </label>
           <select
             value={location}
@@ -129,7 +126,7 @@ export function CatalogView({
           >
             {LOCATIONS.map((loc) => (
               <option key={loc} value={loc}>
-                {loc}
+                {locLabel(loc, lang)}
               </option>
             ))}
           </select>
@@ -137,8 +134,8 @@ export function CatalogView({
 
         <div>
           <div className="flex justify-between text-xs font-medium text-[#0D2537]/70 mb-1.5 tabular-nums">
-            <span>{lang === 'fr' ? 'Prix max' : 'Max price'}</span>
-            <span>{maxPrice.toLocaleString('fr-FR')} MAD</span>
+            <span>{pick(lang, 'Prix max', 'Max price', 'أقصى سعر')}</span>
+            <span>{maxPrice.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD</span>
           </div>
           <input
             type="range"
@@ -156,9 +153,7 @@ export function CatalogView({
       {filtered.length === 0 ? (
         <div className="bg-white border border-dashed border-[#C49A6C]/50 rounded-xl p-12 text-center space-y-3">
           <p className="text-base font-medium text-[#0D2537]">
-            {lang === 'fr'
-              ? 'Aucun produit ou service ne correspond à vos filtres.'
-              : 'No products or services match your current filters.'}
+            {pick(lang, 'Aucun produit ou service ne correspond à vos filtres.', 'No products or services match your current filters.', 'لا يوجد منتج أو خدمة تطابق الفلاتر.')}
           </p>
           <button
             onClick={() => {
@@ -169,7 +164,7 @@ export function CatalogView({
             }}
             className="px-4 py-2 rounded-lg bg-[#0D2537] text-white text-xs font-medium"
           >
-            {lang === 'fr' ? 'Réinitialiser les filtres' : 'Reset filters'}
+            {pick(lang, 'Réinitialiser les filtres', 'Reset filters', 'إعادة تعيين الفلاتر')}
           </button>
         </div>
       ) : (
@@ -183,7 +178,7 @@ export function CatalogView({
               <div className="aspect-[4/3] bg-[#F8F7F2] overflow-hidden">
                 <img
                   src={p.imageUrl}
-                  alt={tField(lang, p.titleFr, p.titleEn)}
+                  alt={tField(lang, p.titleFr, p.titleEn, p.titleAr)}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
@@ -192,38 +187,28 @@ export function CatalogView({
                 <div>
                   <div className="text-xs font-medium text-[#688B44] mb-1">
                     {p.productType === 'physical'
-                      ? lang === 'fr'
-                        ? 'Physique'
-                        : 'Physical'
+                      ? pick(lang, 'Physique', 'Physical', 'مادي')
                       : p.productType === 'digital'
-                        ? lang === 'fr'
-                          ? 'Numérique'
-                          : 'Digital'
-                        : lang === 'fr'
-                          ? 'Abonnement'
-                          : 'Subscription'}{' '}
-                    · {p.location}
+                        ? pick(lang, 'Numérique', 'Digital', 'رقمي')
+                        : pick(lang, 'Abonnement', 'Subscription', 'اشتراك')}{' '}
+                    · {locLabel(p.location, lang)}
                   </div>
                   <h2 className="text-base font-semibold text-[#0D2537] mb-1.5">
-                    {tField(lang, p.titleFr, p.titleEn)}
+                    {tField(lang, p.titleFr, p.titleEn, p.titleAr)}
                   </h2>
                   <p className="text-xs text-[#0D2537]/70 line-clamp-2">
-                    {tField(lang, p.descriptionFr, p.descriptionEn)}
+                    {tField(lang, p.descriptionFr, p.descriptionEn, p.descriptionAr)}
                   </p>
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-[#C49A6C]/20">
                   <span className="text-base font-bold text-[#0D2537] tabular-nums">
-                    {p.priceMad.toLocaleString('fr-FR')} MAD
+                    {p.priceMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD
                   </span>
                   <span className="text-xs font-medium text-[#688B44] tabular-nums">
                     {p.stock > 0
-                      ? lang === 'fr'
-                        ? `En stock (${p.stock})`
-                        : `In stock (${p.stock})`
-                      : lang === 'fr'
-                        ? 'Rupture'
-                        : 'Out of stock'}
+                      ? pick(lang, `En stock (${p.stock})`, `In stock (${p.stock})`, `متوفر (${p.stock})`)
+                      : pick(lang, 'Rupture', 'Out of stock', 'نفد المخزون')}
                   </span>
                 </div>
               </div>
@@ -269,14 +254,14 @@ export function ProductDetailView({
         className="inline-flex items-center gap-2 text-sm font-medium text-[#0D2537]/75 hover:text-[#0D2537]"
       >
         <ArrowLeft className="w-4 h-4" />
-        <span>{lang === 'fr' ? 'Retour au catalogue' : 'Back to catalog'}</span>
+        <span>{pick(lang, 'Retour au catalogue', 'Back to catalog', 'العودة إلى الكتالوج')}</span>
       </button>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         <div className="lg:col-span-6 bg-white border border-[#C49A6C]/35 rounded-xl overflow-hidden">
           <img
             src={product.imageUrl}
-            alt={tField(lang, product.titleFr, product.titleEn)}
+            alt={tField(lang, product.titleFr, product.titleEn, product.titleAr)}
             referrerPolicy="no-referrer"
             className="w-full aspect-[4/3] object-cover"
           />
@@ -285,40 +270,34 @@ export function ProductDetailView({
         <div className="lg:col-span-6 bg-white border border-[#C49A6C]/35 rounded-xl p-6 sm:p-8 space-y-6">
           <div>
             <p className="text-xs font-medium text-[#688B44] mb-1.5">
-              {product.category} · {product.location} ·{' '}
+              {productCategoryLabel(lang, product.category)} · {locLabel(product.location, lang)} ·{' '}
               {product.productType === 'physical'
-                ? lang === 'fr'
-                  ? 'Livraison sur site'
-                  : 'On-site delivery'
+                ? pick(lang, 'Livraison sur site', 'On-site delivery', 'التسليم في الموقع')
                 : product.productType === 'digital'
-                  ? lang === 'fr'
-                    ? 'Téléchargement numérique'
-                    : 'Digital download'
-                  : lang === 'fr'
-                    ? 'Abonnement récurrent'
-                    : 'Recurring plan'}
+                  ? pick(lang, 'Téléchargement numérique', 'Digital download', 'تحميل رقمي')
+                  : pick(lang, 'Abonnement récurrent', 'Recurring plan', 'اشتراك متجدد')}
             </p>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#0D2537]">
-              {tField(lang, product.titleFr, product.titleEn)}
+              {tField(lang, product.titleFr, product.titleEn, product.titleAr)}
             </h1>
           </div>
 
           <div className="flex items-baseline justify-between border-y border-[#C49A6C]/25 py-4">
             <div>
               <span className="text-3xl font-bold text-[#0D2537] tabular-nums">
-                {product.priceMad.toLocaleString('fr-FR')} MAD
+                {product.priceMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD
               </span>
-              <span className="ml-2 text-xs text-[#0D2537]/60 tabular-nums">
+              <span className="ms-2 text-xs text-[#0D2537]/60 tabular-nums">
                 (≈ {Math.round(product.priceMad / 10.8)} EUR)
               </span>
             </div>
             <span className="text-xs font-semibold text-[#688B44] tabular-nums">
-              {lang === 'fr' ? `Stock disponible : ${product.stock}` : `Stock available: ${product.stock}`}
+              {pick(lang, `Stock disponible : ${product.stock}`, `Stock available: ${product.stock}`, `المخزون المتوفر: ${product.stock}`)}
             </span>
           </div>
 
           <p className="text-sm text-[#0D2537]/80 leading-relaxed">
-            {tField(lang, product.descriptionFr, product.descriptionEn)}
+            {tField(lang, product.descriptionFr, product.descriptionEn, product.descriptionAr)}
           </p>
 
           {/* Variants: Size & Color / Spec */}
@@ -326,7 +305,7 @@ export function ProductDetailView({
             {product.sizes.length > 0 && (
               <div>
                 <label className="block text-xs font-semibold text-[#0D2537] mb-2">
-                  {lang === 'fr' ? 'Taille / Conditionnement' : 'Size / Packaging'}
+                  {pick(lang, 'Taille / Conditionnement', 'Size / Packaging', 'الحجم / التعبئة')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {product.sizes.map((s) => (
@@ -349,7 +328,7 @@ export function ProductDetailView({
             {product.colors.length > 0 && (
               <div>
                 <label className="block text-xs font-semibold text-[#0D2537] mb-2">
-                  {lang === 'fr' ? 'Variante / Couleur / Formule' : 'Variant / Color / Spec'}
+                  {pick(lang, 'Variante / Couleur / Formule', 'Variant / Color / Spec', 'المتغير / اللون / التركيبة')}
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {product.colors.map((c) => (
@@ -376,7 +355,7 @@ export function ProductDetailView({
               <button
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
                 className="p-2.5 text-[#0D2537]"
-                aria-label="Diminuer"
+                aria-label={pick(lang, 'Diminuer', 'Decrease', 'تقليل')}
               >
                 <Minus className="w-4 h-4" />
               </button>
@@ -384,7 +363,7 @@ export function ProductDetailView({
               <button
                 onClick={() => setQty((q) => Math.min(Math.max(1, product.stock), q + 1))}
                 className="p-2.5 text-[#0D2537]"
-                aria-label="Augmenter"
+                aria-label={pick(lang, 'Augmenter', 'Increase', 'زيادة')}
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -398,12 +377,8 @@ export function ProductDetailView({
               <ShoppingBag className="w-4 h-4 text-[#F2C94C]" />
               <span>
                 {addedFeedback
-                  ? lang === 'fr'
-                    ? 'Ajouté au panier'
-                    : 'Added to cart'
-                  : lang === 'fr'
-                    ? 'Ajouter au panier (Paiement à la livraison)'
-                    : 'Add to Cart (Cash on Delivery)'}
+                  ? pick(lang, 'Ajouté au panier', 'Added to cart', 'أُضيف إلى السلة')
+                  : pick(lang, 'Ajouter au panier (Paiement à la livraison)', 'Add to Cart (Cash on Delivery)', 'أضف إلى السلة (الدفع عند التسليم)')}
               </span>
             </button>
           </div>
@@ -411,9 +386,7 @@ export function ProductDetailView({
           <div className="p-3.5 rounded-lg bg-[#F8F7F2] border border-[#C49A6C]/30 flex items-start gap-2.5 text-xs text-[#0D2537]/80">
             <Truck className="w-4 h-4 text-[#688B44] shrink-0 mt-0.5" />
             <span>
-              {lang === 'fr'
-                ? 'Mode de paiement : Cash on Delivery (paiement à la réception contrôlée sur exploitation à Biougra/Chtouka ou remise facture proforma). Facture PDF générée automatiquement.'
-                : 'Payment method: Cash on Delivery upon verified delivery in Biougra/Chtouka or proforma dispatch. Automatic PDF invoice included.'}
+              {pick(lang, 'Mode de paiement : Cash on Delivery (paiement à la réception contrôlée sur exploitation à Biougra/Chtouka ou remise facture proforma). Facture PDF générée automatiquement.', 'Payment method: Cash on Delivery upon verified delivery in Biougra/Chtouka or proforma dispatch. Automatic PDF invoice included.', 'طريقة الدفع: Cash on Delivery (الدفع عند الاستلام المراقب في المزرعة ببيوكرى/شتوكة أو عند تقديم الفاتورة الأولية). يتم إنشاء فاتورة PDF تلقائياً.')}
             </span>
           </div>
         </div>
@@ -463,9 +436,7 @@ export function CartDrawerModal({
     setErrorMsg(null);
     if (!user || !user.emailVerified) {
       setErrorMsg(
-        lang === 'fr'
-          ? 'Veuillez vous connecter et vérifier votre email dans l’Espace Membre pour enregistrer la commande.'
-          : 'Please sign in and verify your email in Member Space to place your order.'
+        pick(lang, 'Veuillez vous connecter et vérifier votre email dans l’Espace Membre pour enregistrer la commande.', 'Please sign in and verify your email in Member Space to place your order.', 'يرجى تسجيل الدخول والتحقق من بريدك الإلكتروني في فضاء الأعضاء لتسجيل الطلب.')
       );
       return;
     }
@@ -487,7 +458,7 @@ export function CartDrawerModal({
         totalMad,
         items: items.map((it) => ({
           productId: it.product.id,
-          title: tField(lang, it.product.titleFr, it.product.titleEn),
+          title: tField(lang, it.product.titleFr, it.product.titleEn, it.product.titleAr),
           quantity: it.quantity,
           size: it.selectedSize,
           color: it.selectedColor,
@@ -500,15 +471,29 @@ export function CartDrawerModal({
       const receipt = await dispatchTransactionalEmail(
         'order_confirmation',
         finalOrder.customerEmail || accountEmail,
-        `Confirmation Commande ${orderNum} — AGRINEX`,
-        `Commande COD de ${totalMad.toLocaleString('fr-FR')} MAD pour ${name.trim()} (${city.trim()}).`,
+        pick(
+          lang,
+          `Confirmation Commande ${orderNum} — AGRINEX`,
+          `Order Confirmation ${orderNum} — AGRINEX`,
+          `تأكيد الطلب ${orderNum} — AGRINEX`
+        ),
+        pick(
+          lang,
+          `Commande COD de ${totalMad.toLocaleString('fr-FR')} MAD pour ${name.trim()} (${city.trim()}).`,
+          `COD order of ${totalMad.toLocaleString('en-GB')} MAD for ${name.trim()} (${city.trim()}).`,
+          `طلب بالدفع عند التسليم بقيمة ${totalMad.toLocaleString('ar-MA')} درهم لفائدة ${name.trim()} (${city.trim()}).`
+        ),
         { orderNumber: orderNum, totalMad }
       );
       setEmailReceipt(receipt);
       setConfirmedOrder(finalOrder);
       onClearCart();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erreur commande');
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : pick(lang, 'Erreur commande', 'Order error', 'خطأ في الطلب')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -516,17 +501,13 @@ export function CartDrawerModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0D2537]/50 backdrop-blur-xs flex justify-end">
-      <div className="w-full max-w-lg bg-[#F8F7F2] h-full overflow-y-auto p-6 flex flex-col justify-between border-l border-[#C49A6C]/35">
+      <div className="w-full max-w-lg bg-[#F8F7F2] h-full overflow-y-auto p-6 flex flex-col justify-between border-s border-[#C49A6C]/35">
         <div className="space-y-6">
           <div className="flex items-center justify-between border-b border-[#C49A6C]/30 pb-4">
             <h2 className="text-lg font-bold text-[#0D2537]">
               {confirmedOrder
-                ? lang === 'fr'
-                  ? 'Commande confirmée'
-                  : 'Order Confirmed'
-                : lang === 'fr'
-                  ? 'Panier & Paiement à la livraison'
-                  : 'Cart & Cash on Delivery'}
+                ? pick(lang, 'Commande confirmée', 'Order Confirmed', 'تم تأكيد الطلب')
+                : pick(lang, 'Panier & Paiement à la livraison', 'Cart & Cash on Delivery', 'السلة والدفع عند التسليم')}
             </h2>
             <button
               onClick={() => {
@@ -534,7 +515,7 @@ export function CartDrawerModal({
                 onClose();
               }}
               className="p-1.5 rounded-lg hover:bg-white text-[#0D2537]"
-              aria-label="Fermer panier"
+              aria-label={pick(lang, 'Fermer panier', 'Close cart', 'إغلاق السلة')}
             >
               <X className="w-5 h-5" />
             </button>
@@ -545,14 +526,12 @@ export function CartDrawerModal({
               <div className="flex items-center gap-2 text-[#688B44] font-semibold">
                 <CheckCircle2 className="w-5 h-5" />
                 <span>
-                  {lang === 'fr' ? 'Commande enregistrée' : 'Order recorded'} ·{' '}
+                  {pick(lang, 'Commande enregistrée', 'Order recorded', 'تم تسجيل الطلب')} ·{' '}
                   {confirmedOrder.orderNumber}
                 </span>
               </div>
               <p className="text-sm text-[#0D2537]/80">
-                {lang === 'fr'
-                  ? `Merci ${confirmedOrder.customerName}. Votre commande en paiement à la livraison (${confirmedOrder.totalMad.toLocaleString('fr-FR')} MAD) est transmise à notre hub logistique.`
-                  : `Thank you ${confirmedOrder.customerName}. Your Cash on Delivery order (${confirmedOrder.totalMad.toLocaleString('fr-FR')} MAD) has been queued.`}
+                {pick(lang, `Merci ${confirmedOrder.customerName}. Votre commande en paiement à la livraison (${confirmedOrder.totalMad.toLocaleString('fr-FR')} MAD) est transmise à notre hub logistique.`, `Thank you ${confirmedOrder.customerName}. Your Cash on Delivery order (${confirmedOrder.totalMad.toLocaleString('en-GB')} MAD) has been queued.`, `شكراً ${confirmedOrder.customerName}. تم إرسال طلبك بالدفع عند التسليم (${confirmedOrder.totalMad.toLocaleString('ar-MA')} درهم) إلى مركزنا اللوجستي.`)}
               </p>
 
               {emailReceipt && (
@@ -560,14 +539,12 @@ export function CartDrawerModal({
                   <div className="flex items-center gap-1.5 font-semibold text-[#0D2537]">
                     <Mail className="w-3.5 h-3.5 text-[#688B44]" />
                     <span>
-                      {lang === 'fr'
-                        ? 'Email transactionnel envoyé'
-                        : 'Transactional email dispatched'}{' '}
+                      {pick(lang, 'Email transactionnel envoyé', 'Transactional email dispatched', 'تم إرسال البريد الإلكتروني')}{' '}
                       ({emailReceipt.id})
                     </span>
                   </div>
                   <p className="text-[#0D2537]/70">
-                    Destinataire: {emailReceipt.to} · Copie Admin: {emailReceipt.ccAdmin}
+                    {pick(lang, 'Destinataire', 'Recipient', 'المستلم')}: {emailReceipt.to} · {pick(lang, 'Copie Admin', 'Admin copy', 'نسخة المشرف')}: {emailReceipt.ccAdmin}
                   </p>
                 </div>
               )}
@@ -578,14 +555,14 @@ export function CartDrawerModal({
               >
                 <Download className="w-4 h-4 text-[#F2C94C]" />
                 <span>
-                  {lang === 'fr' ? 'Télécharger la facture PDF' : 'Download PDF Invoice'}
+                  {pick(lang, 'Télécharger la facture PDF', 'Download PDF Invoice', 'تحميل فاتورة PDF')}
                 </span>
               </button>
             </div>
           ) : items.length === 0 ? (
             <div className="bg-white border border-[#C49A6C]/30 rounded-xl p-8 text-center space-y-3">
               <p className="text-sm text-[#0D2537]/75">
-                {lang === 'fr' ? 'Votre panier est actuellement vide.' : 'Your cart is empty.'}
+                {pick(lang, 'Votre panier est actuellement vide.', 'Your cart is empty.', 'سلتك فارغة حالياً.')}
               </p>
               <button
                 onClick={() => {
@@ -594,7 +571,7 @@ export function CartDrawerModal({
                 }}
                 className="px-4 py-2 rounded-lg bg-[#0D2537] text-white text-xs font-semibold"
               >
-                {lang === 'fr' ? 'Parcourir le catalogue' : 'Browse catalog'}
+                {pick(lang, 'Parcourir le catalogue', 'Browse catalog', 'تصفح الكتالوج')}
               </button>
             </div>
           ) : (
@@ -607,13 +584,13 @@ export function CartDrawerModal({
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-[#0D2537] truncate">
-                        {tField(lang, it.product.titleFr, it.product.titleEn)}
+                        {tField(lang, it.product.titleFr, it.product.titleEn, it.product.titleAr)}
                       </p>
                       <p className="text-xs text-[#0D2537]/65">
                         {it.selectedSize} · {it.selectedColor}
                       </p>
                       <p className="text-xs font-semibold text-[#688B44] mt-1 tabular-nums">
-                        {(it.product.priceMad * it.quantity).toLocaleString('fr-FR')} MAD
+                        {(it.product.priceMad * it.quantity).toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -633,7 +610,7 @@ export function CartDrawerModal({
                       <button
                         onClick={() => onRemove(idx)}
                         className="p-1 text-red-700 hover:bg-red-50 rounded"
-                        aria-label="Supprimer"
+                        aria-label={pick(lang, 'Supprimer', 'Delete', 'حذف')}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -648,10 +625,10 @@ export function CartDrawerModal({
               >
                 <div className="flex items-center justify-between pb-2 border-b border-[#C49A6C]/20">
                   <span className="text-sm font-semibold text-[#0D2537]">
-                    {lang === 'fr' ? 'Total Cash on Delivery' : 'Total Cash on Delivery'}
+                    {pick(lang, 'Total Cash on Delivery', 'Total Cash on Delivery', 'المجموع عند التسليم')}
                   </span>
                   <span className="text-lg font-bold text-[#0D2537] tabular-nums">
-                    {totalMad.toLocaleString('fr-FR')} MAD
+                    {totalMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD
                   </span>
                 </div>
 
@@ -660,9 +637,7 @@ export function CartDrawerModal({
                     <div className="flex items-center gap-1.5 font-semibold">
                       <ShieldCheck className="w-4 h-4 text-[#0D2537]" />
                       <span>
-                        {lang === 'fr'
-                          ? 'Connexion vérifiée requise pour commander'
-                          : 'Verified sign-in required to checkout'}
+                        {pick(lang, 'Connexion vérifiée requise pour commander', 'Verified sign-in required to checkout', 'يلزم تسجيل دخول موثق لإتمام الطلب')}
                       </span>
                     </div>
                     <button
@@ -673,7 +648,7 @@ export function CartDrawerModal({
                       }}
                       className="px-3 py-1.5 rounded bg-[#0D2537] text-white font-semibold"
                     >
-                      {lang === 'fr' ? 'Se connecter / Créer un compte' : 'Sign In / Sign Up'}
+                      {pick(lang, 'Se connecter / Créer un compte', 'Sign In / Sign Up', 'تسجيل الدخول / إنشاء حساب')}
                     </button>
                   </div>
                 ) : null}
@@ -687,7 +662,7 @@ export function CartDrawerModal({
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder={lang === 'fr' ? 'Nom complet ou Société' : 'Full Name or Company'}
+                  placeholder={pick(lang, 'Nom complet ou Société', 'Full Name or Company', 'الاسم الكامل أو الشركة')}
                   className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
                 />
                 <div className="grid grid-cols-2 gap-2.5">
@@ -701,9 +676,7 @@ export function CartDrawerModal({
                     readOnly={Boolean(user)}
                     title={
                       user
-                        ? lang === 'fr'
-                          ? 'Email de votre compte AGRINEX (non modifiable)'
-                          : 'Your AGRINEX account email (read-only)'
+                        ? pick(lang, 'Email de votre compte AGRINEX (non modifiable)', 'Your AGRINEX account email (read-only)', 'بريد حسابك في AGRINEX (غير قابل للتعديل)')
                         : undefined
                     }
                     placeholder="Email"
@@ -716,7 +689,7 @@ export function CartDrawerModal({
                     required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder={lang === 'fr' ? 'Téléphone' : 'Phone'}
+                    placeholder={pick(lang, 'Téléphone', 'Phone', 'الهاتف')}
                     className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
                   />
                 </div>
@@ -726,7 +699,7 @@ export function CartDrawerModal({
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder={lang === 'fr' ? 'Ville / Zone' : 'City / Zone'}
+                    placeholder={pick(lang, 'Ville / Zone', 'City / Zone', 'المدينة / المنطقة')}
                     className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
                   />
                   <input
@@ -734,7 +707,7 @@ export function CartDrawerModal({
                     required
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder={lang === 'fr' ? 'Adresse / Parcelle' : 'Delivery Address'}
+                    placeholder={pick(lang, 'Adresse / Parcelle', 'Delivery Address', 'العنوان / القطعة')}
                     className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
                   />
                 </div>
@@ -742,7 +715,7 @@ export function CartDrawerModal({
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder={lang === 'fr' ? 'Instructions livraison (optionnel)' : 'Delivery notes (optional)'}
+                  placeholder={pick(lang, 'Instructions livraison (optionnel)', 'Delivery notes (optional)', 'تعليمات التسليم (اختياري)')}
                   className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 text-sm"
                 />
 
@@ -752,12 +725,8 @@ export function CartDrawerModal({
                   className="w-full py-2.5 rounded-lg bg-[#688B44] text-white text-sm font-semibold hover:bg-[#688B44]/90 disabled:opacity-50"
                 >
                   {submitting
-                    ? lang === 'fr'
-                      ? 'Validation en cours...'
-                      : 'Processing...'
-                    : lang === 'fr'
-                      ? 'Confirmer commande (Cash on Delivery)'
-                      : 'Confirm Order (Cash on Delivery)'}
+                    ? pick(lang, 'Validation en cours...', 'Processing...', 'جارٍ التحقق...')
+                    : pick(lang, 'Confirmer commande (Cash on Delivery)', 'Confirm Order (Cash on Delivery)', 'تأكيد الطلب (الدفع عند التسليم)')}
                 </button>
               </form>
             </>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, type AuthUser } from './api';
+import { dirOf, pick } from './utils/i18n';
 import type {
   AgriProject,
   Article,
@@ -28,9 +29,35 @@ import {
 import { MemberPortalView } from './components/MemberPortalView';
 import { AdminDashboardView } from './components/AdminDashboardView';
 
+const LANG_KEY = 'agrinex_lang';
+
+function readStoredLang(): Language {
+  try {
+    const stored = localStorage.getItem(LANG_KEY);
+    if (stored === 'fr' || stored === 'en' || stored === 'ar') return stored;
+  } catch {
+    // Ignore storage errors
+  }
+  return 'fr';
+}
+
 export default function App() {
-  const [lang, setLang] = useState<Language>('fr');
+  const [lang, setLangState] = useState<Language>(readStoredLang);
   const [page, setPage] = useState<PageId>('home');
+
+  const setLang = useCallback((next: Language) => {
+    setLangState(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dirOf(lang);
+  }, [lang]);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -143,26 +170,35 @@ export default function App() {
   const isAdmin = Boolean(userProfile?.isAdmin) || Boolean(user?.isAdmin);
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8F7F2] text-[#0D2537]">
+    <div
+      dir={dirOf(lang)}
+      className="min-h-screen flex flex-col bg-[#F8F7F2] text-[#0D2537]"
+    >
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
-            Google Maps Platform quota reached. If you are the app owner, visit{' '}
+            {pick(
+              lang,
+              'Quota Google Maps Platform atteint. Si vous êtes propriétaire de l’application, consultez ',
+              'Google Maps Platform quota reached. If you are the app owner, visit ',
+              'تم بلوغ حصة Google Maps Platform. إذا كنت مالك التطبيق، زر '
+            )}
             <a
               href="https://developers.google.com/maps/ai/ai-studio?utm_campaign=gmp_mcp_codeassist_v1_aistudio#quota_exceeded_errors"
               target="_blank"
               rel="noopener noreferrer"
               className="underline font-semibold text-amber-950 hover:text-amber-800"
             >
-              maps developer site
-            </a>{' '}
-            for instructions to update your account.
+              {pick(lang, 'site développeur Maps', 'maps developer site', 'موقع مطوري Maps')}
+            </a>
+            {pick(lang, ' pour les instructions de mise à jour de votre compte.', ' for instructions to update your account.', ' للحصول على تعليمات تحديث حسابك.')}
           </span>
         </div>
       )}
 
       <TopHeader
         lang={lang}
+        onChangeLang={setLang}
         currentPage={page}
         onNavigate={setPage}
         isSignedIn={Boolean(user)}
@@ -170,7 +206,7 @@ export default function App() {
 
       <UtilityRibbon
         lang={lang}
-        onToggleLang={() => setLang((l) => (l === 'fr' ? 'en' : 'fr'))}
+        onChangeLang={setLang}
         currentPage={page}
         onNavigate={setPage}
         cartCount={totalCartCount}

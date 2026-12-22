@@ -33,6 +33,7 @@ import {
   SEED_ARTICLES,
   SEED_PRODUCTS,
   SEED_PROJECTS,
+  locLabel,
 } from '../data/seedData';
 import {
   exportRowsToCsv,
@@ -40,6 +41,13 @@ import {
   generateOrderInvoicePdf,
   parseCsvText,
 } from '../utils/exports';
+import {
+  meetingStatusLabel,
+  orderStatusLabel,
+  pick,
+  productCategoryLabel,
+  tField,
+} from '../utils/i18n';
 
 type AdminTab = 'products' | 'projects' | 'articles' | 'orders' | 'meetings' | 'members';
 
@@ -71,8 +79,10 @@ export function AdminDashboardView({
   const [editProdId, setEditProdId] = useState<string | null>(null);
   const [pTitleFr, setPTitleFr] = useState('');
   const [pTitleEn, setPTitleEn] = useState('');
+  const [pTitleAr, setPTitleAr] = useState('');
   const [pDescFr, setPDescFr] = useState('');
   const [pDescEn, setPDescEn] = useState('');
+  const [pDescAr, setPDescAr] = useState('');
   const [pType, setPType] = useState<ProductType>('physical');
   const [pCat, setPCat] = useState<ProductCategory>('engrais');
   const [pLoc, setPLoc] = useState('Biougra Centre');
@@ -85,8 +95,12 @@ export function AdminDashboardView({
   // Project Form State
   const [prTitleFr, setPrTitleFr] = useState('');
   const [prTitleEn, setPrTitleEn] = useState('');
+  const [prTitleAr, setPrTitleAr] = useState('');
   const [prSummaryFr, setPrSummaryFr] = useState('');
+  const [prSummaryEn, setPrSummaryEn] = useState('');
+  const [prSummaryAr, setPrSummaryAr] = useState('');
   const [prCat, setPrCat] = useState('Serres Maraîchères');
+  const [prCatAr, setPrCatAr] = useState('');
   const [prLoc, setPrLoc] = useState('Biougra Centre');
   const [prLat, setPrLat] = useState('30.2144');
   const [prLng, setPrLng] = useState('-9.3708');
@@ -97,9 +111,15 @@ export function AdminDashboardView({
   // Article Form State
   const [aTitleFr, setATitleFr] = useState('');
   const [aTitleEn, setATitleEn] = useState('');
+  const [aTitleAr, setATitleAr] = useState('');
   const [aExcerptFr, setAExcerptFr] = useState('');
+  const [aExcerptEn, setAExcerptEn] = useState('');
+  const [aExcerptAr, setAExcerptAr] = useState('');
   const [aContentFr, setAContentFr] = useState('');
+  const [aContentEn, setAContentEn] = useState('');
+  const [aContentAr, setAContentAr] = useState('');
   const [aCat, setACat] = useState('Stratégie & Eau');
+  const [aCatAr, setACatAr] = useState('');
 
   const isAuthorizedAdmin =
     Boolean(user?.isAdmin) ||
@@ -135,18 +155,16 @@ export function AdminDashboardView({
         <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-8 space-y-4 text-center">
           <ShieldAlert className="w-8 h-8 text-[#C49A6C] mx-auto" />
           <h1 className="text-xl font-bold text-[#0D2537]">
-            {lang === 'fr' ? 'Console Administration AGRINEX' : 'AGRINEX Admin Console'}
+            {pick(lang, 'Console Administration AGRINEX', 'AGRINEX Admin Console', 'لوحة إدارة AGRINEX')}
           </h1>
           <p className="text-sm text-[#0D2537]/75">
-            {lang === 'fr'
-              ? `Connectez-vous avec le compte administrateur vérifié (${ADMIN_EMAIL}) pour ajouter ou modifier produits, articles, prix, photos et exporter vos données CSV/Excel/PDF sans toucher au code.`
-              : `Sign in with the verified admin account (${ADMIN_EMAIL}) to manage products, articles, prices, photos, and CSV/Excel/PDF exports without touching code.`}
+            {pick(lang, `Connectez-vous avec le compte administrateur vérifié (${ADMIN_EMAIL}) pour ajouter ou modifier produits, articles, prix, photos et exporter vos données CSV/Excel/PDF sans toucher au code.`, `Sign in with the verified admin account (${ADMIN_EMAIL}) to manage products, articles, prices, photos, and CSV/Excel/PDF exports without touching code.`, `سجّل الدخول بحساب المشرف الموثق (${ADMIN_EMAIL}) لإضافة أو تعديل المنتجات والمقالات والأسعار والصور وتصدير بياناتك CSV/Excel/PDF دون الحاجة إلى تعديل الكود.`)}
           </p>
           <button
             onClick={onNavigateMember}
             className="px-5 py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-sm font-semibold"
           >
-            {lang === 'fr' ? 'Aller à la connexion' : 'Go to Sign In'}
+            {pick(lang, 'Aller à la connexion', 'Go to Sign In', 'الانتقال إلى تسجيل الدخول')}
           </button>
         </div>
       </div>
@@ -163,9 +181,12 @@ export function AdminDashboardView({
         await api.admin.upsertProject(pr.id, {
           titleFr: pr.titleFr,
           titleEn: pr.titleEn,
+          titleAr: pr.titleAr,
           summaryFr: pr.summaryFr,
           summaryEn: pr.summaryEn,
+          summaryAr: pr.summaryAr,
           category: pr.category,
+          categoryAr: pr.categoryAr,
           location: pr.location,
           lat: pr.lat,
           lng: pr.lng,
@@ -180,20 +201,35 @@ export function AdminDashboardView({
         await api.admin.upsertArticle(art.id, {
           titleFr: art.titleFr,
           titleEn: art.titleEn,
+          titleAr: art.titleAr,
           excerptFr: art.excerptFr,
           excerptEn: art.excerptEn,
+          excerptAr: art.excerptAr,
           contentFr: art.contentFr,
           contentEn: art.contentEn,
+          contentAr: art.contentAr,
           category: art.category,
+          categoryAr: art.categoryAr,
           readTime: art.readTime,
           imageUrl: art.imageUrl,
           publishedAt: art.publishedAt,
         });
       }
       await onRefreshCatalog();
-      setStatusMsg('Catalogue initial (produits, projets, articles) synchronisé dans PostgreSQL.');
+      setStatusMsg(
+        pick(
+          lang,
+          'Catalogue initial (produits, projets, articles) synchronisé dans PostgreSQL.',
+          'Initial catalog (products, projects, articles) synced to PostgreSQL.',
+          'تمت مزامنة الكتالوج الأولي (المنتجات والمشاريع والمقالات) مع PostgreSQL.'
+        )
+      );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur de synchronisation');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : pick(lang, 'Erreur de synchronisation', 'Sync error', 'خطأ في المزامنة')
+      );
     }
   };
 
@@ -204,8 +240,10 @@ export function AdminDashboardView({
       id,
       titleFr: pTitleFr.trim(),
       titleEn: (pTitleEn || pTitleFr).trim(),
+      titleAr: pTitleAr.trim(),
       descriptionFr: pDescFr.trim(),
       descriptionEn: (pDescEn || pDescFr).trim(),
+      descriptionAr: pDescAr.trim(),
       productType: pType,
       category: pCat,
       location: pLoc,
@@ -222,16 +260,27 @@ export function AdminDashboardView({
     setEditProdId(null);
     setPTitleFr('');
     setPTitleEn('');
+    setPTitleAr('');
     setPDescFr('');
     setPDescEn('');
+    setPDescAr('');
     await onRefreshCatalog();
-    setStatusMsg(`Produit ${id} enregistré sans toucher au code.`);
+    setStatusMsg(
+      pick(
+        lang,
+        `Produit ${id} enregistré sans toucher au code.`,
+        `Product ${id} saved without touching code.`,
+        `تم حفظ المنتج ${id} دون تعديل الكود.`
+      )
+    );
   };
 
   const handleDeleteProduct = async (id: string) => {
     await api.admin.deleteProduct(id);
     await onRefreshCatalog();
-    setStatusMsg(`Produit ${id} supprimé.`);
+    setStatusMsg(
+      pick(lang, `Produit ${id} supprimé.`, `Product ${id} deleted.`, `تم حذف المنتج ${id}.`)
+    );
   };
 
   const handleImportCsvProducts = async (file: File | undefined) => {
@@ -245,8 +294,10 @@ export function AdminDashboardView({
       await api.admin.upsertProduct(id, {
         titleFr: r.titleFr.slice(0, 150),
         titleEn: (r.titleEn || r.titleFr).slice(0, 150),
+        titleAr: (r.titleAr || '').slice(0, 150),
         descriptionFr: (r.descriptionFr || '').slice(0, 1500),
         descriptionEn: (r.descriptionEn || r.descriptionFr || '').slice(0, 1500),
+        descriptionAr: (r.descriptionAr || '').slice(0, 1500),
         productType: (['physical', 'digital', 'subscription'].includes(r.productType)
           ? r.productType
           : 'physical') as ProductType,
@@ -271,7 +322,14 @@ export function AdminDashboardView({
       count++;
     }
     await onRefreshCatalog();
-    setStatusMsg(`${count} produits importés depuis CSV vers PostgreSQL.`);
+    setStatusMsg(
+      pick(
+        lang,
+        `${count} produits importés depuis CSV vers PostgreSQL.`,
+        `${count} products imported from CSV to PostgreSQL.`,
+        `تم استيراد ${count} منتجاً من CSV إلى PostgreSQL.`
+      )
+    );
   };
 
   const handleSaveProject = async (e: React.FormEvent) => {
@@ -280,9 +338,12 @@ export function AdminDashboardView({
     await api.admin.upsertProject(id, {
       titleFr: prTitleFr.trim(),
       titleEn: (prTitleEn || prTitleFr).trim(),
+      titleAr: prTitleAr.trim(),
       summaryFr: prSummaryFr.trim(),
-      summaryEn: prSummaryFr.trim(),
+      summaryEn: (prSummaryEn || prSummaryFr).trim(),
+      summaryAr: prSummaryAr.trim(),
       category: prCat,
+      categoryAr: prCatAr.trim(),
       location: prLoc,
       lat: Number(prLat) || 30.2144,
       lng: Number(prLng) || -9.3708,
@@ -294,9 +355,20 @@ export function AdminDashboardView({
     });
     setPrTitleFr('');
     setPrTitleEn('');
+    setPrTitleAr('');
     setPrSummaryFr('');
+    setPrSummaryEn('');
+    setPrSummaryAr('');
+    setPrCatAr('');
     await onRefreshCatalog();
-    setStatusMsg('Projet ajouté sur la carte Google Maps.');
+    setStatusMsg(
+      pick(
+        lang,
+        'Projet ajouté sur la carte Google Maps.',
+        'Project added to the Google Maps view.',
+        'تمت إضافة المشروع إلى خريطة Google Maps.'
+      )
+    );
   };
 
   const handleSaveArticle = async (e: React.FormEvent) => {
@@ -305,21 +377,33 @@ export function AdminDashboardView({
     await api.admin.upsertArticle(id, {
       titleFr: aTitleFr.trim(),
       titleEn: (aTitleEn || aTitleFr).trim(),
+      titleAr: aTitleAr.trim(),
       excerptFr: aExcerptFr.trim(),
-      excerptEn: aExcerptFr.trim(),
+      excerptEn: (aExcerptEn || aExcerptFr).trim(),
+      excerptAr: aExcerptAr.trim(),
       contentFr: aContentFr.trim(),
-      contentEn: aContentFr.trim(),
+      contentEn: (aContentEn || aContentFr).trim(),
+      contentAr: aContentAr.trim(),
       category: aCat,
+      categoryAr: aCatAr.trim(),
       readTime: '5 min',
       imageUrl: IMG_HERO,
       publishedAt: new Date().toISOString().slice(0, 10),
     });
     setATitleFr('');
     setATitleEn('');
+    setATitleAr('');
     setAExcerptFr('');
+    setAExcerptEn('');
+    setAExcerptAr('');
     setAContentFr('');
+    setAContentEn('');
+    setAContentAr('');
+    setACatAr('');
     await onRefreshCatalog();
-    setStatusMsg('Article publié sur le blog.');
+    setStatusMsg(
+      pick(lang, 'Article publié sur le blog.', 'Article published on the blog.', 'تم نشر المقال على المدونة.')
+    );
   };
 
   const handleUpdateOrderStatus = async (order: OrderRecord, status: OrderRecord['status']) => {
@@ -341,11 +425,30 @@ export function AdminDashboardView({
       setMembers((prev) => prev.map((m) => (m.uid === member.uid ? updated : m)));
       setStatusMsg(
         updated.isAdmin
-          ? `${updated.fullName || updated.email} est maintenant co-admin.`
-          : `${updated.fullName || updated.email} n'est plus co-admin.`
+          ? pick(
+              lang,
+              `${updated.fullName || updated.email} est maintenant co-admin.`,
+              `${updated.fullName || updated.email} is now a co-admin.`,
+              `${updated.fullName || updated.email} أصبح الآن مسؤولاً مشاركاً.`
+            )
+          : pick(
+              lang,
+              `${updated.fullName || updated.email} n'est plus co-admin.`,
+              `${updated.fullName || updated.email} is no longer a co-admin.`,
+              `${updated.fullName || updated.email} لم يعد مسؤولاً مشاركاً.`
+            )
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la mise à jour du rôle admin');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : pick(
+              lang,
+              'Erreur lors de la mise à jour du rôle admin',
+              'Error updating the admin role',
+              'خطأ أثناء تحديث دور المسؤول'
+            )
+      );
     }
   };
 
@@ -355,7 +458,7 @@ export function AdminDashboardView({
   };
 
   const formatBackupDate = (iso: string) =>
-    new Date(iso).toLocaleString(lang === 'fr' ? 'fr-FR' : 'en-GB', {
+    new Date(iso).toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',
@@ -370,11 +473,12 @@ export function AdminDashboardView({
 
       exportRowsToCsv(
         'agrinex-backup-produits.csv',
-        ['id', 'titleFr', 'titleEn', 'category', 'location', 'priceMad', 'stock', 'productType', 'featured'],
+        ['id', 'titleFr', 'titleEn', 'titleAr', 'category', 'location', 'priceMad', 'stock', 'productType', 'featured'],
         products.map((p) => [
           p.id,
           p.titleFr,
           p.titleEn || '',
+          p.titleAr || '',
           p.category,
           p.location,
           p.priceMad,
@@ -387,11 +491,12 @@ export function AdminDashboardView({
 
       exportRowsToCsv(
         'agrinex-backup-projets.csv',
-        ['id', 'titleFr', 'titleEn', 'category', 'location', 'lat', 'lng', 'minBudgetMad', 'projectedRoi', 'hectares', 'auditStatus'],
+        ['id', 'titleFr', 'titleEn', 'titleAr', 'category', 'location', 'lat', 'lng', 'minBudgetMad', 'projectedRoi', 'hectares', 'auditStatus'],
         projects.map((p) => [
           p.id,
           p.titleFr,
           p.titleEn || '',
+          p.titleAr || '',
           p.category,
           p.location,
           p.lat,
@@ -406,11 +511,12 @@ export function AdminDashboardView({
 
       exportRowsToCsv(
         'agrinex-backup-articles.csv',
-        ['id', 'titleFr', 'titleEn', 'category', 'readTime', 'publishedAt'],
+        ['id', 'titleFr', 'titleEn', 'titleAr', 'category', 'readTime', 'publishedAt'],
         articles.map((a) => [
           a.id,
           a.titleFr,
           a.titleEn || '',
+          a.titleAr || '',
           a.category,
           a.readTime || '',
           a.publishedAt || '',
@@ -480,12 +586,14 @@ export function AdminDashboardView({
       });
       setBackupStatus(result.status);
       setStatusMsg(
-        lang === 'fr'
-          ? `Sauvegarde mensuelle enregistrée (6 fichiers CSV/Excel : produits, projets, articles, commandes, réunions, membres). Prochaine échéance : ${formatBackupDate(result.status.dueAt)}.`
-          : `Monthly backup recorded (6 CSV/Excel files: products, projects, articles, orders, meetings, members). Next due: ${formatBackupDate(result.status.dueAt)}.`
+        pick(lang, `Sauvegarde mensuelle enregistrée (6 fichiers CSV/Excel : produits, projets, articles, commandes, réunions, membres). Prochaine échéance : ${formatBackupDate(result.status.dueAt)}.`, `Monthly backup recorded (6 CSV/Excel files: products, projects, articles, orders, meetings, members). Next due: ${formatBackupDate(result.status.dueAt)}.`, `تم تسجيل النسخة الاحتياطية الشهرية (6 ملفات CSV/Excel: المنتجات، المشاريع، المقالات، الطلبات، الاجتماعات، الأعضاء). الموعد القادم: ${formatBackupDate(result.status.dueAt)}.`)
       );
     } catch (err) {
-      setStatusMsg(err instanceof Error ? err.message : 'Erreur lors de la sauvegarde');
+      setStatusMsg(
+        err instanceof Error
+          ? err.message
+          : pick(lang, 'Erreur lors de la sauvegarde', 'Backup error', 'خطأ أثناء إنشاء النسخة الاحتياطية')
+      );
     }
   };
 
@@ -494,12 +602,10 @@ export function AdminDashboardView({
       <div className="bg-[#0D2537] text-[#F8F7F2] rounded-xl p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-[#F2C94C]">
-            AGRINEX No-Code Back-Office · {user.email}
+            {pick(lang, 'AGRINEX No-Code Back-Office', 'AGRINEX No-Code Back-Office', 'لوحة تحكم AGRINEX بدون كود')} · {user.email}
           </p>
           <h1 className="text-2xl font-bold mt-1">
-            {lang === 'fr'
-              ? 'Gestion Catalogue, Projets, Blog & Exports (CSV / Excel / PDF)'
-              : 'Manage Catalog, Projects, Blog & Exports (CSV / Excel / PDF)'}
+            {pick(lang, 'Gestion Catalogue, Projets, Blog & Exports (CSV / Excel / PDF)', 'Manage Catalog, Projects, Blog & Exports (CSV / Excel / PDF)', 'إدارة الكتالوج والمشاريع والمدونة والتصدير (CSV / Excel / PDF)')}
           </h1>
         </div>
         <button
@@ -507,7 +613,14 @@ export function AdminDashboardView({
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#688B44] text-white text-xs font-semibold hover:bg-[#688B44]/90 self-start lg:self-auto"
         >
           <Database className="w-4 h-4" />
-          <span>Synchroniser catalogue initial → PostgreSQL</span>
+          <span>
+            {pick(
+              lang,
+              'Synchroniser catalogue initial → PostgreSQL',
+              'Sync initial catalog → PostgreSQL',
+              'مزامنة الكتالوج الأولي → PostgreSQL'
+            )}
+          </span>
         </button>
       </div>
 
@@ -528,17 +641,14 @@ export function AdminDashboardView({
             <div className="space-y-1 text-xs">
               <p className="font-bold text-[#0D2537] text-sm">
                 {backupStatus.isDue
-                  ? lang === 'fr'
-                    ? 'Rappel de sauvegarde mensuelle'
-                    : 'Monthly backup reminder'
-                  : lang === 'fr'
-                    ? 'Sauvegarde mensuelle à jour'
-                    : 'Monthly backup up to date'}
+                  ? pick(lang, 'Rappel de sauvegarde mensuelle', 'Monthly backup reminder', 'تذكير بالنسخة الاحتياطية الشهرية')
+                  : pick(lang, 'Sauvegarde mensuelle à jour', 'Monthly backup up to date', 'النسخة الاحتياطية الشهرية محدثة')}
               </p>
               <p className="text-[#0D2537]/75">
                 {backupStatus.lastBackupAt
-                  ? lang === 'fr'
-                    ? `Dernière sauvegarde : ${formatBackupDate(backupStatus.lastBackupAt)}${
+                  ? pick(
+                      lang,
+                      `Dernière sauvegarde : ${formatBackupDate(backupStatus.lastBackupAt)}${
                         backupStatus.daysSinceLastBackup !== null
                           ? ` (il y a ${backupStatus.daysSinceLastBackup} jour${
                               backupStatus.daysSinceLastBackup > 1 ? 's' : ''
@@ -548,23 +658,33 @@ export function AdminDashboardView({
                         backupStatus.history[0]?.performedByEmail
                           ? ` · par ${backupStatus.history[0].performedByEmail}`
                           : ''
-                      }. Prochaine échéance : ${formatBackupDate(backupStatus.dueAt)}.`
-                    : `Last backup: ${formatBackupDate(backupStatus.lastBackupAt)}${
+                      }. Prochaine échéance : ${formatBackupDate(backupStatus.dueAt)}.`,
+                      `Last backup: ${formatBackupDate(backupStatus.lastBackupAt)}${
                         backupStatus.daysSinceLastBackup !== null
                           ? ` (${backupStatus.daysSinceLastBackup} day${
                               backupStatus.daysSinceLastBackup > 1 ? 's' : ''
                             } ago)`
                           : ''
-                      }. Next due: ${formatBackupDate(backupStatus.dueAt)}.`
-                  : lang === 'fr'
-                    ? 'Aucune sauvegarde enregistrée. Exportez le catalogue, les commandes, réunions et membres en CSV/Excel pour sécuriser vos données PostgreSQL.'
-                    : 'No backup recorded yet. Export catalog, orders, meetings and members to CSV/Excel to secure your PostgreSQL data.'}
+                      }${
+                        backupStatus.history[0]?.performedByEmail
+                          ? ` · by ${backupStatus.history[0].performedByEmail}`
+                          : ''
+                      }. Next due: ${formatBackupDate(backupStatus.dueAt)}.`,
+                      `آخر نسخة احتياطية: ${formatBackupDate(backupStatus.lastBackupAt)}${
+                        backupStatus.daysSinceLastBackup !== null
+                          ? ` (منذ ${backupStatus.daysSinceLastBackup} يوم)`
+                          : ''
+                      }${
+                        backupStatus.history[0]?.performedByEmail
+                          ? ` · بواسطة ${backupStatus.history[0].performedByEmail}`
+                          : ''
+                      }. الموعد القادم: ${formatBackupDate(backupStatus.dueAt)}.`
+                    )
+                  : pick(lang, 'Aucune sauvegarde enregistrée. Exportez le catalogue, les commandes, réunions et membres en CSV/Excel pour sécuriser vos données PostgreSQL.', 'No backup recorded yet. Export catalog, orders, meetings and members to CSV/Excel to secure your PostgreSQL data.', 'لا توجد نسخة احتياطية مسجلة. صدّر الكتالوج والطلبات والاجتماعات والأعضاء بصيغة CSV/Excel لتأمين بيانات PostgreSQL.')}
               </p>
               {backupStatus.isDue && (
                 <p className="text-[#0D2537]/70">
-                  {lang === 'fr'
-                    ? 'Un export complet CSV/Excel (produits, projets, articles, commandes, réunions, membres) est recommandé chaque mois.'
-                    : 'A full CSV/Excel export (products, projects, articles, orders, meetings, members) is recommended every month.'}
+                  {pick(lang, 'Un export complet CSV/Excel (produits, projets, articles, commandes, réunions, membres) est recommandé chaque mois.', 'A full CSV/Excel export (products, projects, articles, orders, meetings, members) is recommended every month.', 'يُنصح بإجراء تصدير كامل CSV/Excel (المنتجات، المشاريع، المقالات، الطلبات، الاجتماعات، الأعضاء) كل شهر.')}
                 </p>
               )}
             </div>
@@ -575,9 +695,7 @@ export function AdminDashboardView({
           >
             <Download className="w-4 h-4" />
             <span>
-              {lang === 'fr'
-                ? 'Sauvegarde complète CSV / Excel'
-                : 'Full CSV / Excel backup'}
+              {pick(lang, 'Sauvegarde complète CSV / Excel', 'Full CSV / Excel backup', 'نسخة احتياطية كاملة CSV / Excel')}
             </span>
           </button>
         </div>
@@ -594,12 +712,55 @@ export function AdminDashboardView({
       <div className="flex flex-wrap gap-2 border-b border-[#C49A6C]/30 pb-3">
         {(
           [
-            { id: 'products', label: `Produits (${products.length})` },
-            { id: 'projects', label: `Projets Carte (${projects.length})` },
-            { id: 'articles', label: `Blog (${articles.length})` },
-            { id: 'orders', label: `Commandes (${orders.length})` },
-            { id: 'meetings', label: `Réunions (${meetings.length})` },
-            { id: 'members', label: `Membres (${members.length})` },
+            {
+              id: 'products',
+              label: pick(
+                lang,
+                `Produits (${products.length})`,
+                `Products (${products.length})`,
+                `المنتجات (${products.length})`
+              ),
+            },
+            {
+              id: 'projects',
+              label: pick(
+                lang,
+                `Projets Carte (${projects.length})`,
+                `Map Projects (${projects.length})`,
+                `مشاريع الخريطة (${projects.length})`
+              ),
+            },
+            {
+              id: 'articles',
+              label: pick(lang, `Blog (${articles.length})`, `Blog (${articles.length})`, `المدونة (${articles.length})`),
+            },
+            {
+              id: 'orders',
+              label: pick(
+                lang,
+                `Commandes (${orders.length})`,
+                `Orders (${orders.length})`,
+                `الطلبات (${orders.length})`
+              ),
+            },
+            {
+              id: 'meetings',
+              label: pick(
+                lang,
+                `Réunions (${meetings.length})`,
+                `Meetings (${meetings.length})`,
+                `الاجتماعات (${meetings.length})`
+              ),
+            },
+            {
+              id: 'members',
+              label: pick(
+                lang,
+                `Membres (${members.length})`,
+                `Members (${members.length})`,
+                `الأعضاء (${members.length})`
+              ),
+            },
           ] as { id: AdminTab; label: string }[]
         ).map((t) => (
           <button
@@ -625,10 +786,12 @@ export function AdminDashboardView({
                 onClick={() =>
                   exportRowsToCsv(
                     'agrinex-produits-excel.csv',
-                    ['id', 'titleFr', 'category', 'location', 'priceMad', 'stock', 'productType'],
+                    ['id', 'titleFr', 'titleEn', 'titleAr', 'category', 'location', 'priceMad', 'stock', 'productType'],
                     products.map((p) => [
                       p.id,
                       p.titleFr,
+                      p.titleEn || '',
+                      p.titleAr || '',
                       p.category,
                       p.location,
                       p.priceMad,
@@ -640,12 +803,12 @@ export function AdminDashboardView({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#688B44] text-white text-xs font-semibold"
               >
                 <FileSpreadsheet className="w-4 h-4" />
-                <span>Exporter CSV / Excel</span>
+                <span>{pick(lang, 'Exporter CSV / Excel', 'Export CSV / Excel', 'تصدير CSV / Excel')}</span>
               </button>
               <button
                 onClick={() =>
                   exportRowsToPdf(
-                    'Catalogue Produits',
+                    pick(lang, 'Catalogue Produits', 'Product Catalog', 'كتالوج المنتجات'),
                     ['ID', 'Titre', 'Categorie', 'Zone', 'Prix MAD', 'Stock'],
                     products.map((p) => [
                       p.id,
@@ -661,13 +824,13 @@ export function AdminDashboardView({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D2537] text-white text-xs font-semibold"
               >
                 <FileText className="w-4 h-4 text-[#F2C94C]" />
-                <span>Exporter PDF</span>
+                <span>{pick(lang, 'Exporter PDF', 'Export PDF', 'تصدير PDF')}</span>
               </button>
             </div>
 
             <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#C49A6C]/45 bg-[#F8F7F2] text-xs font-semibold cursor-pointer">
               <Upload className="w-4 h-4 text-[#688B44]" />
-              <span>Importer CSV Produits</span>
+              <span>{pick(lang, 'Importer CSV Produits', 'Import Products CSV', 'استيراد CSV للمنتجات')}</span>
               <input
                 type="file"
                 accept=".csv"
@@ -684,7 +847,19 @@ export function AdminDashboardView({
             <h2 className="text-base font-bold text-[#0D2537] flex items-center gap-2">
               <Plus className="w-4 h-4 text-[#688B44]" />
               <span>
-                {editProdId ? `Modifier produit (${editProdId})` : 'Ajouter un nouveau produit / service'}
+                {editProdId
+                  ? pick(
+                      lang,
+                      `Modifier produit (${editProdId})`,
+                      `Edit product (${editProdId})`,
+                      `تعديل المنتج (${editProdId})`
+                    )
+                  : pick(
+                      lang,
+                      'Ajouter un nouveau produit / service',
+                      'Add a new product / service',
+                      'إضافة منتج / خدمة جديدة'
+                    )}
               </span>
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -693,14 +868,22 @@ export function AdminDashboardView({
                 required
                 value={pTitleFr}
                 onChange={(e) => setPTitleFr(e.target.value)}
-                placeholder="Titre FR *"
+                placeholder={pick(lang, 'Titre FR *', 'Title FR *', 'العنوان بالفرنسية *')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
                 type="text"
                 value={pTitleEn}
                 onChange={(e) => setPTitleEn(e.target.value)}
-                placeholder="Titre EN"
+                placeholder={pick(lang, 'Titre EN', 'Title EN', 'العنوان بالإنجليزية')}
+                className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <input
+                type="text"
+                value={pTitleAr}
+                onChange={(e) => setPTitleAr(e.target.value)}
+                placeholder={pick(lang, 'Titre AR', 'Title AR', 'العنوان بالعربية')}
+                dir="rtl"
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <select
@@ -708,27 +891,27 @@ export function AdminDashboardView({
                 onChange={(e) => setPType(e.target.value as ProductType)}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               >
-                <option value="physical">Physique</option>
-                <option value="digital">Numérique</option>
-                <option value="subscription">Abonnement</option>
+                <option value="physical">{pick(lang, 'Physique', 'Physical', 'مادي')}</option>
+                <option value="digital">{pick(lang, 'Numérique', 'Digital', 'رقمي')}</option>
+                <option value="subscription">{pick(lang, 'Abonnement', 'Subscription', 'اشتراك')}</option>
               </select>
               <select
                 value={pCat}
                 onChange={(e) => setPCat(e.target.value as ProductCategory)}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               >
-                <option value="engrais">Engrais</option>
-                <option value="semences">Semences</option>
-                <option value="irrigation">Irrigation / Outils</option>
-                <option value="transport">Transport</option>
-                <option value="etudes">Études</option>
-                <option value="abonnements">Abonnements</option>
+                <option value="engrais">{pick(lang, 'Engrais', 'Fertilizers', 'أسمدة')}</option>
+                <option value="semences">{pick(lang, 'Semences', 'Seeds', 'بذور')}</option>
+                <option value="irrigation">{pick(lang, 'Irrigation / Outils', 'Irrigation / Tools', 'السقي / الأدوات')}</option>
+                <option value="transport">{pick(lang, 'Transport', 'Transport', 'النقل')}</option>
+                <option value="etudes">{pick(lang, 'Études', 'Studies', 'الدراسات')}</option>
+                <option value="abonnements">{pick(lang, 'Abonnements', 'Subscriptions', 'الاشتراكات')}</option>
               </select>
               <input
                 type="text"
                 value={pLoc}
                 onChange={(e) => setPLoc(e.target.value)}
-                placeholder="Localisation"
+                placeholder={pick(lang, 'Localisation', 'Location', 'الموقع')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
@@ -736,7 +919,7 @@ export function AdminDashboardView({
                 required
                 value={pPrice}
                 onChange={(e) => setPPrice(e.target.value)}
-                placeholder="Prix MAD"
+                placeholder={pick(lang, 'Prix MAD', 'Price MAD', 'السعر بالدرهم')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm tabular-nums"
               />
               <input
@@ -744,7 +927,7 @@ export function AdminDashboardView({
                 required
                 value={pStock}
                 onChange={(e) => setPStock(e.target.value)}
-                placeholder="Stock"
+                placeholder={pick(lang, 'Stock', 'Stock', 'المخزون')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm tabular-nums"
               />
               <select
@@ -752,11 +935,11 @@ export function AdminDashboardView({
                 onChange={(e) => setPImage(e.target.value)}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               >
-                <option value={IMG_FERTILIZER}>Photo: Engrais & Semences</option>
-                <option value={IMG_IRRIGATION}>Photo: Station Irrigation</option>
-                <option value={IMG_LOGISTICS}>Photo: Camion Frigorifique</option>
-                <option value={IMG_HERO}>Photo: Serres Biougra</option>
-                <option value={IMG_GREENHOUSE}>Photo: Intérieur Serre</option>
+                <option value={IMG_FERTILIZER}>{pick(lang, 'Photo: Engrais & Semences', 'Photo: Fertilizers & Seeds', 'صورة: أسمدة وبذور')}</option>
+                <option value={IMG_IRRIGATION}>{pick(lang, 'Photo: Station Irrigation', 'Photo: Irrigation Station', 'صورة: محطة السقي')}</option>
+                <option value={IMG_LOGISTICS}>{pick(lang, 'Photo: Camion Frigorifique', 'Photo: Refrigerated Truck', 'صورة: شاحنة مبردة')}</option>
+                <option value={IMG_HERO}>{pick(lang, 'Photo: Serres Biougra', 'Photo: Biougra Greenhouses', 'صورة: دفيئات بيوكرى')}</option>
+                <option value={IMG_GREENHOUSE}>{pick(lang, 'Photo: Intérieur Serre', 'Photo: Greenhouse Interior', 'صورة: داخل الدفيئة')}</option>
               </select>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -764,62 +947,87 @@ export function AdminDashboardView({
                 type="text"
                 value={pSizes}
                 onChange={(e) => setPSizes(e.target.value)}
-                placeholder="Tailles (séparées par virgule)"
+                placeholder={pick(lang, 'Tailles (séparées par virgule)', 'Sizes (comma-separated)', 'الأحجام (مفصولة بفاصلة)')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
                 type="text"
                 value={pColors}
                 onChange={(e) => setPColors(e.target.value)}
-                placeholder="Couleurs / Formules (virgule)"
+                placeholder={pick(lang, 'Couleurs / Formules (virgule)', 'Colors / Formulas (comma)', 'الألوان / التركيبات (بفاصلة)')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
             </div>
-            <textarea
-              rows={2}
-              value={pDescFr}
-              onChange={(e) => setPDescFr(e.target.value)}
-              placeholder="Description technique"
-              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <textarea
+                rows={2}
+                value={pDescFr}
+                onChange={(e) => setPDescFr(e.target.value)}
+                placeholder={pick(lang, 'Description technique FR', 'Technical description FR', 'الوصف التقني بالفرنسية')}
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <textarea
+                rows={2}
+                value={pDescEn}
+                onChange={(e) => setPDescEn(e.target.value)}
+                placeholder={pick(lang, 'Description technique EN', 'Technical description EN', 'الوصف التقني بالإنجليزية')}
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <textarea
+                rows={2}
+                value={pDescAr}
+                onChange={(e) => setPDescAr(e.target.value)}
+                placeholder={pick(lang, 'Description technique AR', 'Technical description AR', 'الوصف التقني بالعربية')}
+                dir="rtl"
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+            </div>
             <button
               type="submit"
               className="px-5 py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-xs font-semibold"
             >
-              {editProdId ? 'Mettre à jour produit' : 'Publier produit'}
+              {editProdId
+                ? pick(lang, 'Mettre à jour produit', 'Update product', 'تحديث المنتج')
+                : pick(lang, 'Publier produit', 'Publish product', 'نشر المنتج')}
             </button>
           </form>
 
           <div className="bg-white border border-[#C49A6C]/35 rounded-xl overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-[#F8F7F2] border-b border-[#C49A6C]/25 text-[#0D2537]">
                 <tr>
-                  <th className="p-3.5">Produit</th>
-                  <th className="p-3.5">Catégorie</th>
-                  <th className="p-3.5">Zone</th>
-                  <th className="p-3.5 text-right">Prix (MAD)</th>
-                  <th className="p-3.5 text-right">Stock</th>
-                  <th className="p-3.5 text-right">Actions</th>
+                  <th className="p-3.5">{pick(lang, 'Produit', 'Product', 'المنتج')}</th>
+                  <th className="p-3.5">{pick(lang, 'Catégorie', 'Category', 'الفئة')}</th>
+                  <th className="p-3.5">{pick(lang, 'Zone', 'Zone', 'المنطقة')}</th>
+                  <th className="p-3.5 text-end">{pick(lang, 'Prix (MAD)', 'Price (MAD)', 'السعر (درهم)')}</th>
+                  <th className="p-3.5 text-end">{pick(lang, 'Stock', 'Stock', 'المخزون')}</th>
+                  <th className="p-3.5 text-end">{pick(lang, 'Actions', 'Actions', 'إجراءات')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C49A6C]/20">
                 {products.map((p) => (
                   <tr key={p.id}>
-                    <td className="p-3.5 font-medium text-[#0D2537]">{p.titleFr}</td>
-                    <td className="p-3.5 text-[#688B44]">{p.category}</td>
-                    <td className="p-3.5">{p.location}</td>
-                    <td className="p-3.5 text-right tabular-nums font-semibold">
-                      {p.priceMad.toLocaleString('fr-FR')}
+                    <td className="p-3.5 font-medium text-[#0D2537]">
+                      {tField(lang, p.titleFr, p.titleEn, p.titleAr)}
                     </td>
-                    <td className="p-3.5 text-right tabular-nums">{p.stock}</td>
-                    <td className="p-3.5 text-right space-x-2 whitespace-nowrap">
+                    <td className="p-3.5 text-[#688B44]">
+                      {productCategoryLabel(lang, p.category)}
+                    </td>
+                    <td className="p-3.5">{locLabel(p.location, lang)}</td>
+                    <td className="p-3.5 text-end tabular-nums font-semibold">
+                      {p.priceMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))}
+                    </td>
+                    <td className="p-3.5 text-end tabular-nums">{p.stock}</td>
+                    <td className="p-3.5 text-end space-x-2 whitespace-nowrap">
                       <button
                         onClick={() => {
                           setEditProdId(p.id);
                           setPTitleFr(p.titleFr);
                           setPTitleEn(p.titleEn);
+                          setPTitleAr(p.titleAr || '');
                           setPDescFr(p.descriptionFr);
                           setPDescEn(p.descriptionEn);
+                          setPDescAr(p.descriptionAr || '');
                           setPType(p.productType);
                           setPCat(p.category);
                           setPLoc(p.location);
@@ -831,12 +1039,12 @@ export function AdminDashboardView({
                         }}
                         className="text-[#0D2537] underline"
                       >
-                        Éditer
+                        {pick(lang, 'Éditer', 'Edit', 'تعديل')}
                       </button>
                       <button
                         onClick={() => void handleDeleteProduct(p.id)}
                         className="text-red-700 inline-flex items-center"
-                        aria-label="Supprimer"
+                        aria-label={pick(lang, 'Supprimer', 'Delete', 'حذف')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -857,7 +1065,12 @@ export function AdminDashboardView({
             className="bg-white border border-[#C49A6C]/35 rounded-xl p-6 space-y-4"
           >
             <h2 className="text-base font-bold text-[#0D2537]">
-              Ajouter une opportunité d’investissement sur Google Maps
+              {pick(
+                lang,
+                'Ajouter une opportunité d’investissement sur Google Maps',
+                'Add an investment opportunity to Google Maps',
+                'إضافة فرصة استثمارية على Google Maps'
+              )}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <input
@@ -865,21 +1078,44 @@ export function AdminDashboardView({
                 required
                 value={prTitleFr}
                 onChange={(e) => setPrTitleFr(e.target.value)}
-                placeholder="Titre projet FR *"
+                placeholder={pick(lang, 'Titre projet FR *', 'Project title FR *', 'عنوان المشروع بالفرنسية *')}
+                className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <input
+                type="text"
+                value={prTitleEn}
+                onChange={(e) => setPrTitleEn(e.target.value)}
+                placeholder={pick(lang, 'Titre projet EN', 'Project title EN', 'عنوان المشروع بالإنجليزية')}
+                className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <input
+                type="text"
+                value={prTitleAr}
+                onChange={(e) => setPrTitleAr(e.target.value)}
+                placeholder={pick(lang, 'Titre projet AR', 'Project title AR', 'عنوان المشروع بالعربية')}
+                dir="rtl"
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
                 type="text"
                 value={prLoc}
                 onChange={(e) => setPrLoc(e.target.value)}
-                placeholder="Zone (ex: Biougra Centre)"
+                placeholder={pick(lang, 'Zone (ex: Biougra Centre)', 'Zone (e.g. Central Biougra)', 'المنطقة (مثلاً: وسط بيوكرى)')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
                 type="text"
                 value={prCat}
                 onChange={(e) => setPrCat(e.target.value)}
-                placeholder="Catégorie"
+                placeholder={pick(lang, 'Catégorie', 'Category', 'الفئة')}
+                className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <input
+                type="text"
+                value={prCatAr}
+                onChange={(e) => setPrCatAr(e.target.value)}
+                placeholder={pick(lang, 'Catégorie AR', 'Category AR', 'الفئة بالعربية')}
+                dir="rtl"
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
               <input
@@ -902,22 +1138,39 @@ export function AdminDashboardView({
                 type="number"
                 value={prBudget}
                 onChange={(e) => setPrBudget(e.target.value)}
-                placeholder="Ticket min MAD"
+                placeholder={pick(lang, 'Ticket min MAD', 'Min ticket MAD', 'الحد الأدنى للاستثمار بالدرهم')}
                 className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm tabular-nums"
               />
             </div>
-            <textarea
-              rows={2}
-              value={prSummaryFr}
-              onChange={(e) => setPrSummaryFr(e.target.value)}
-              placeholder="Résumé technique & juridique"
-              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <textarea
+                rows={2}
+                value={prSummaryFr}
+                onChange={(e) => setPrSummaryFr(e.target.value)}
+                placeholder={pick(lang, 'Résumé technique & juridique FR', 'Technical & legal summary FR', 'الملخص التقني والقانوني بالفرنسية')}
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <textarea
+                rows={2}
+                value={prSummaryEn}
+                onChange={(e) => setPrSummaryEn(e.target.value)}
+                placeholder={pick(lang, 'Résumé technique & juridique EN', 'Technical & legal summary EN', 'الملخص التقني والقانوني بالإنجليزية')}
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+              <textarea
+                rows={2}
+                value={prSummaryAr}
+                onChange={(e) => setPrSummaryAr(e.target.value)}
+                placeholder={pick(lang, 'Résumé technique & juridique AR', 'Technical & legal summary AR', 'الملخص التقني والقانوني بالعربية')}
+                dir="rtl"
+                className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+              />
+            </div>
             <button
               type="submit"
               className="px-5 py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-xs font-semibold"
             >
-              Publier sur la carte
+              {pick(lang, 'Publier sur la carte', 'Publish to map', 'نشر على الخريطة')}
             </button>
           </form>
         </div>
@@ -929,44 +1182,103 @@ export function AdminDashboardView({
           onSubmit={handleSaveArticle}
           className="bg-white border border-[#C49A6C]/35 rounded-xl p-6 space-y-4"
         >
-          <h2 className="text-base font-bold text-[#0D2537]">Publier un article de blog</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <h2 className="text-base font-bold text-[#0D2537]">
+            {pick(lang, 'Publier un article de blog', 'Publish a blog article', 'نشر مقال في المدونة')}
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <input
               type="text"
               required
               value={aTitleFr}
               onChange={(e) => setATitleFr(e.target.value)}
-              placeholder="Titre article FR *"
+              placeholder={pick(lang, 'Titre article FR *', 'Article title FR *', 'عنوان المقال بالفرنسية *')}
+              className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <input
+              type="text"
+              value={aTitleEn}
+              onChange={(e) => setATitleEn(e.target.value)}
+              placeholder={pick(lang, 'Titre article EN', 'Article title EN', 'عنوان المقال بالإنجليزية')}
+              className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <input
+              type="text"
+              value={aTitleAr}
+              onChange={(e) => setATitleAr(e.target.value)}
+              placeholder={pick(lang, 'Titre article AR', 'Article title AR', 'عنوان المقال بالعربية')}
+              dir="rtl"
               className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
             />
             <input
               type="text"
               value={aCat}
               onChange={(e) => setACat(e.target.value)}
-              placeholder="Catégorie"
+              placeholder={pick(lang, 'Catégorie FR', 'Category FR', 'الفئة بالفرنسية')}
+              className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <input
+              type="text"
+              value={aCatAr}
+              onChange={(e) => setACatAr(e.target.value)}
+              placeholder={pick(lang, 'Catégorie AR', 'Category AR', 'الفئة بالعربية')}
+              dir="rtl"
               className="px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
             />
           </div>
-          <input
-            type="text"
-            value={aExcerptFr}
-            onChange={(e) => setAExcerptFr(e.target.value)}
-            placeholder="Accroche courte"
-            className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
-          />
-          <textarea
-            rows={4}
-            required
-            value={aContentFr}
-            onChange={(e) => setAContentFr(e.target.value)}
-            placeholder="Contenu complet de l’article..."
-            className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <input
+              type="text"
+              value={aExcerptFr}
+              onChange={(e) => setAExcerptFr(e.target.value)}
+              placeholder={pick(lang, 'Accroche courte FR', 'Short excerpt FR', 'مقتطف قصير بالفرنسية')}
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <input
+              type="text"
+              value={aExcerptEn}
+              onChange={(e) => setAExcerptEn(e.target.value)}
+              placeholder={pick(lang, 'Accroche courte EN', 'Short excerpt EN', 'مقتطف قصير بالإنجليزية')}
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <input
+              type="text"
+              value={aExcerptAr}
+              onChange={(e) => setAExcerptAr(e.target.value)}
+              placeholder={pick(lang, 'Accroche courte AR', 'Short excerpt AR', 'مقتطف قصير بالعربية')}
+              dir="rtl"
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <textarea
+              rows={4}
+              required
+              value={aContentFr}
+              onChange={(e) => setAContentFr(e.target.value)}
+              placeholder={pick(lang, 'Contenu complet de l’article FR...', 'Full article content FR...', 'المحتوى الكامل للمقال بالفرنسية...')}
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <textarea
+              rows={4}
+              value={aContentEn}
+              onChange={(e) => setAContentEn(e.target.value)}
+              placeholder={pick(lang, 'Contenu complet de l’article EN...', 'Full article content EN...', 'المحتوى الكامل للمقال بالإنجليزية...')}
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+            <textarea
+              rows={4}
+              value={aContentAr}
+              onChange={(e) => setAContentAr(e.target.value)}
+              placeholder={pick(lang, 'Contenu complet de l’article AR...', 'Full article content AR...', 'المحتوى الكامل للمقال بالعربية...')}
+              dir="rtl"
+              className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
+            />
+          </div>
           <button
             type="submit"
             className="px-5 py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-xs font-semibold"
           >
-            Publier article
+            {pick(lang, 'Publier article', 'Publish article', 'نشر المقال')}
           </button>
         </form>
       )}
@@ -993,19 +1305,19 @@ export function AdminDashboardView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#688B44] text-white text-xs font-semibold"
             >
               <Download className="w-4 h-4" />
-              <span>Export Commandes CSV/Excel</span>
+              <span>{pick(lang, 'Export Commandes CSV/Excel', 'Export Orders CSV/Excel', 'تصدير الطلبات CSV/Excel')}</span>
             </button>
           </div>
           <div className="bg-white border border-[#C49A6C]/35 rounded-xl overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-[#F8F7F2] border-b border-[#C49A6C]/25">
                 <tr>
-                  <th className="p-3.5">Réf</th>
-                  <th className="p-3.5">Client</th>
-                  <th className="p-3.5">Ville</th>
-                  <th className="p-3.5 text-right">Total MAD</th>
-                  <th className="p-3.5">Statut</th>
-                  <th className="p-3.5 text-right">Facture</th>
+                  <th className="p-3.5">{pick(lang, 'Réf', 'Ref', 'المرجع')}</th>
+                  <th className="p-3.5">{pick(lang, 'Client', 'Customer', 'العميل')}</th>
+                  <th className="p-3.5">{pick(lang, 'Ville', 'City', 'المدينة')}</th>
+                  <th className="p-3.5 text-end">{pick(lang, 'Total MAD', 'Total MAD', 'المجموع بالدرهم')}</th>
+                  <th className="p-3.5">{pick(lang, 'Statut', 'Status', 'الحالة')}</th>
+                  <th className="p-3.5 text-end">{pick(lang, 'Facture', 'Invoice', 'الفاتورة')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C49A6C]/20">
@@ -1014,8 +1326,8 @@ export function AdminDashboardView({
                     <td className="p-3.5 font-mono">{o.orderNumber}</td>
                     <td className="p-3.5">{o.customerName}</td>
                     <td className="p-3.5">{o.city}</td>
-                    <td className="p-3.5 text-right tabular-nums font-semibold">
-                      {o.totalMad.toLocaleString('fr-FR')}
+                    <td className="p-3.5 text-end tabular-nums font-semibold">
+                      {o.totalMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))}
                     </td>
                     <td className="p-3.5">
                       <select
@@ -1025,14 +1337,14 @@ export function AdminDashboardView({
                         }
                         className="px-2 py-1 rounded border border-[#C49A6C]/40 bg-[#F8F7F2]"
                       >
-                        <option value="pending">pending</option>
-                        <option value="confirmed">confirmed</option>
-                        <option value="shipped">shipped</option>
-                        <option value="delivered">delivered</option>
-                        <option value="cancelled">cancelled</option>
+                        <option value="pending">{orderStatusLabel(lang, 'pending')}</option>
+                        <option value="confirmed">{orderStatusLabel(lang, 'confirmed')}</option>
+                        <option value="shipped">{orderStatusLabel(lang, 'shipped')}</option>
+                        <option value="delivered">{orderStatusLabel(lang, 'delivered')}</option>
+                        <option value="cancelled">{orderStatusLabel(lang, 'cancelled')}</option>
                       </select>
                     </td>
-                    <td className="p-3.5 text-right">
+                    <td className="p-3.5 text-end">
                       <button
                         onClick={() => generateOrderInvoicePdf(o)}
                         className="underline font-semibold text-[#0D2537]"
@@ -1051,14 +1363,14 @@ export function AdminDashboardView({
       {/* TAB 5: MEETINGS */}
       {tab === 'meetings' && (
         <div className="bg-white border border-[#C49A6C]/35 rounded-xl overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-[#F8F7F2] border-b border-[#C49A6C]/25">
               <tr>
-                <th className="p-3.5">Demandeur</th>
-                <th className="p-3.5">Transaction</th>
-                <th className="p-3.5">Partie prenante</th>
-                <th className="p-3.5">Date & Heure</th>
-                <th className="p-3.5">Statut</th>
+                <th className="p-3.5">{pick(lang, 'Demandeur', 'Requester', 'مقدم الطلب')}</th>
+                <th className="p-3.5">{pick(lang, 'Transaction', 'Transaction', 'المعاملة')}</th>
+                <th className="p-3.5">{pick(lang, 'Partie prenante', 'Counterparty', 'الطرف المعني')}</th>
+                <th className="p-3.5">{pick(lang, 'Date & Heure', 'Date & Time', 'التاريخ والساعة')}</th>
+                <th className="p-3.5">{pick(lang, 'Statut', 'Status', 'الحالة')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#C49A6C]/20">
@@ -1070,7 +1382,9 @@ export function AdminDashboardView({
                   <td className="p-3.5 tabular-nums">
                     {m.meetingDate} {m.meetingTime}
                   </td>
-                  <td className="p-3.5 text-[#688B44] font-semibold">{m.status}</td>
+                  <td className="p-3.5 text-[#688B44] font-semibold">
+                    {meetingStatusLabel(lang, m.status)}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -1101,19 +1415,19 @@ export function AdminDashboardView({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#688B44] text-white text-xs font-semibold"
             >
               <Download className="w-4 h-4" />
-              <span>Export Membres CSV/Excel</span>
+              <span>{pick(lang, 'Export Membres CSV/Excel', 'Export Members CSV/Excel', 'تصدير الأعضاء CSV/Excel')}</span>
             </button>
           </div>
           <div className="bg-white border border-[#C49A6C]/35 rounded-xl overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="bg-[#F8F7F2] border-b border-[#C49A6C]/25">
                 <tr>
-                  <th className="p-3.5">Nom</th>
-                  <th className="p-3.5">Profil</th>
-                  <th className="p-3.5">Email / Tél</th>
-                  <th className="p-3.5">Zone</th>
-                  <th className="p-3.5">Statut</th>
-                  <th className="p-3.5">Co-admin</th>
+                  <th className="p-3.5">{pick(lang, 'Nom', 'Name', 'الاسم')}</th>
+                  <th className="p-3.5">{pick(lang, 'Profil', 'Profile', 'الملف')}</th>
+                  <th className="p-3.5">{pick(lang, 'Email / Tél', 'Email / Phone', 'البريد / الهاتف')}</th>
+                  <th className="p-3.5">{pick(lang, 'Zone', 'Zone', 'المنطقة')}</th>
+                  <th className="p-3.5">{pick(lang, 'Statut', 'Status', 'الحالة')}</th>
+                  <th className="p-3.5">{pick(lang, 'Co-admin', 'Co-admin', 'مسؤول مشارك')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#C49A6C]/20">
@@ -1136,13 +1450,15 @@ export function AdminDashboardView({
                             : 'bg-[#F8F7F2] border border-[#C49A6C]/45 text-[#0D2537]'
                         }`}
                       >
-                        {m.verified ? 'Vérifié' : 'Valider dossier'}
+                        {m.verified
+                          ? pick(lang, 'Vérifié', 'Verified', 'موثق')
+                          : pick(lang, 'Valider dossier', 'Approve file', 'المصادقة على الملف')}
                       </button>
                     </td>
                     <td className="p-3.5">
                       {isProtectedAdminEmail(m.email) ? (
                         <span className="inline-flex px-2.5 py-1 rounded text-xs font-semibold bg-[#0D2537] text-[#F2C94C]">
-                          Admin protégé
+                          {pick(lang, 'Admin protégé', 'Protected admin', 'مسؤول محمي')}
                         </span>
                       ) : (
                         <button
@@ -1153,7 +1469,9 @@ export function AdminDashboardView({
                               : 'bg-[#F8F7F2] border border-[#C49A6C]/45 text-[#0D2537]'
                           }`}
                         >
-                          {m.isAdmin ? 'Retirer co-admin' : 'Promouvoir co-admin'}
+                          {m.isAdmin
+                            ? pick(lang, 'Retirer co-admin', 'Remove co-admin', 'إزالة صلاحية المسؤول المشارك')
+                            : pick(lang, 'Promouvoir co-admin', 'Promote to co-admin', 'ترقية إلى مسؤول مشارك')}
                         </button>
                       )}
                     </td>

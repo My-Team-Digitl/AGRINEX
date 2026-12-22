@@ -23,14 +23,15 @@ import {
   downloadIcsFile,
   generateOrderInvoicePdf,
 } from '../utils/exports';
+import { meetingStatusLabel, orderStatusLabel, pick } from '../utils/i18n';
 
-const PROFILE_OPTIONS: { id: ProfileType; fr: string; en: string }[] = [
-  { id: 'investor', fr: 'Investisseur (Particulier / Société)', en: 'Investor (Individual / Corp)' },
-  { id: 'commercial', fr: 'Commercial / Porteur de Projet Agricole', en: 'Agri Sales / Project Owner' },
-  { id: 'technician', fr: 'Technicien (Irrigation, Agronomie, Serres)', en: 'Specialist Technician' },
-  { id: 'labor_agency', fr: 'Société d’Intermédiation (Ouvriers)', en: 'Labor Agency (Workers)' },
-  { id: 'transporter', fr: 'Transporteur Logistique (Carte grise & Permis)', en: 'Logistics Transporter' },
-  { id: 'custom', fr: 'Autre Profil Personnalisé', en: 'Custom Stakeholder Profile' },
+const PROFILE_OPTIONS: { id: ProfileType; fr: string; en: string; ar: string }[] = [
+  { id: 'investor', fr: 'Investisseur (Particulier / Société)', en: 'Investor (Individual / Corp)', ar: 'مستثمر (فرد / شركة)' },
+  { id: 'commercial', fr: 'Commercial / Porteur de Projet Agricole', en: 'Agri Sales / Project Owner', ar: 'تاجر / حامل مشروع فلاحي' },
+  { id: 'technician', fr: 'Technicien (Irrigation, Agronomie, Serres)', en: 'Specialist Technician', ar: 'تقني (السقي، الهندسة الفلاحية، الدفيئات)' },
+  { id: 'labor_agency', fr: 'Société d’Intermédiation (Ouvriers)', en: 'Labor Agency (Workers)', ar: 'شركة وساطة (عمال)' },
+  { id: 'transporter', fr: 'Transporteur Logistique (Carte grise & Permis)', en: 'Logistics Transporter', ar: 'ناقل لوجستي (البطاقة الرمادية ورخصة السياقة)' },
+  { id: 'custom', fr: 'Autre Profil Personnalisé', en: 'Custom Stakeholder Profile', ar: 'ملف شخصي مخصص آخر' },
 ];
 
 export function MemberPortalView({
@@ -137,18 +138,14 @@ export function MemberPortalView({
       if (authMode === 'register') {
         await api.auth.register(email.trim(), password);
         setAuthMessage(
-          lang === 'fr'
-            ? 'Compte créé ! Vous êtes maintenant connecté.'
-            : 'Account created! You are now signed in.'
+          pick(lang, 'Compte créé ! Vous êtes maintenant connecté.', 'Account created! You are now signed in.', 'تم إنشاء الحساب! أنت الآن متصل.')
         );
       } else if (authMode === 'login') {
         await api.auth.login(email.trim(), password);
       } else {
         await api.auth.requestPasswordReset(email.trim());
         setAuthMessage(
-          lang === 'fr'
-            ? 'Demande de réinitialisation enregistrée. Contactez l’administrateur si besoin.'
-            : 'Password reset request recorded. Contact the administrator if needed.'
+          pick(lang, 'Demande de réinitialisation enregistrée. Contactez l’administrateur si besoin.', 'Password reset request recorded. Contact the administrator if needed.', 'تم تسجيل طلب إعادة التعيين. اتصل بالمشرف عند الحاجة.')
         );
       }
     } catch (err: unknown) {
@@ -161,7 +158,7 @@ export function MemberPortalView({
 
   const handleFileRef = (file: File | undefined, setter: (val: string) => void) => {
     if (!file) return;
-    const label = `${file.name} (${Math.round(file.size / 1024)} Ko · ${new Date().toISOString().slice(0, 10)})`;
+    const label = `${file.name} (${Math.round(file.size / 1024)} ${pick(lang, 'Ko', 'KB', 'ك.ب')} · ${new Date().toISOString().slice(0, 10)})`;
     setter(label);
   };
 
@@ -212,15 +209,23 @@ export function MemberPortalView({
       await dispatchTransactionalEmail(
         'profile_submission',
         user.email || ADMIN_EMAIL,
-        `Dossier Profil ${profileType.toUpperCase()} — ${fullName.trim()}`,
-        `Profil enregistré sur AGRINEX (${profileType}) · Tél: ${phone.trim()} · Zone: ${city}, ${country}.`,
+        pick(
+          lang,
+          `Dossier Profil ${profileType.toUpperCase()} — ${fullName.trim()}`,
+          `Profile Dossier ${profileType.toUpperCase()} — ${fullName.trim()}`,
+          `ملف الحساب ${profileType.toUpperCase()} — ${fullName.trim()}`
+        ),
+        pick(
+          lang,
+          `Profil enregistré sur AGRINEX (${profileType}) · Tél: ${phone.trim()} · Zone: ${city}, ${country}.`,
+          `Profile saved on AGRINEX (${profileType}) · Phone: ${phone.trim()} · Area: ${city}, ${country}.`,
+          `تم حفظ الملف على AGRINEX (${profileType}) · الهاتف: ${phone.trim()} · المنطقة: ${city}، ${country}.`
+        ),
         { profileType, fullName, city, country }
       );
 
       setProfileSavedMsg(
-        lang === 'fr'
-          ? 'Profil enregistré et dossier transmis par email à l’équipe AGRINEX.'
-          : 'Profile saved and dossier dispatched by email to AGRINEX.'
+        pick(lang, 'Profil enregistré et dossier transmis par email à l’équipe AGRINEX.', 'Profile saved and dossier dispatched by email to AGRINEX.', 'تم حفظ الملف وإرساله بالبريد الإلكتروني إلى فريق AGRINEX.')
       );
     } finally {
       setSavingProfile(false);
@@ -230,7 +235,7 @@ export function MemberPortalView({
   if (!authReady) {
     return (
       <div className="max-w-[900px] mx-auto px-4 py-16 text-center text-sm text-[#0D2537]/70">
-        {lang === 'fr' ? 'Chargement de votre espace...' : 'Loading member space...'}
+        {pick(lang, 'Chargement de votre espace...', 'Loading member space...', 'جارٍ تحميل فضائك...')}
       </div>
     );
   }
@@ -240,19 +245,15 @@ export function MemberPortalView({
       <div className="max-w-[520px] mx-auto px-4 py-12">
         <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-7 sm:p-8 space-y-6">
           <div className="space-y-1.5">
-            <p className="text-xs font-medium text-[#688B44]">AGRINEX · Espace Membre</p>
+            <p className="text-xs font-medium text-[#688B44]">
+              {pick(lang, 'AGRINEX · Espace Membre', 'AGRINEX · Member Space', 'AGRINEX · فضاء الأعضاء')}
+            </p>
             <h1 className="text-2xl font-bold text-[#0D2537]">
               {authMode === 'register'
-                ? lang === 'fr'
-                  ? 'Créer votre compte sécurisé'
-                  : 'Create your secure account'
+                ? pick(lang, 'Créer votre compte sécurisé', 'Create your secure account', 'أنشئ حسابك الآمن')
                 : authMode === 'login'
-                  ? lang === 'fr'
-                    ? 'Connexion à votre espace'
-                    : 'Sign in to your account'
-                  : lang === 'fr'
-                    ? 'Réinitialiser le mot de passe'
-                    : 'Reset your password'}
+                  ? pick(lang, 'Connexion à votre espace', 'Sign in to your account', 'تسجيل الدخول إلى فضائك')
+                  : pick(lang, 'Réinitialiser le mot de passe', 'Reset your password', 'إعادة تعيين كلمة المرور')}
             </h1>
           </div>
 
@@ -273,7 +274,7 @@ export function MemberPortalView({
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
+              placeholder={pick(lang, 'Email', 'Email', 'البريد الإلكتروني')}
               className="w-full px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
             />
             {authMode !== 'reset' && (
@@ -283,7 +284,7 @@ export function MemberPortalView({
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={lang === 'fr' ? 'Mot de passe (min 6 car.)' : 'Password (min 6 chars)'}
+                placeholder={pick(lang, 'Mot de passe (min 6 car.)', 'Password (min 6 chars)', 'كلمة المرور (6 أحرف على الأقل)')}
                 className="w-full px-3.5 py-2.5 rounded-lg border border-[#C49A6C]/40 bg-[#F8F7F2] text-sm"
               />
             )}
@@ -293,16 +294,10 @@ export function MemberPortalView({
               className="w-full py-2.5 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-sm font-semibold hover:bg-[#0D2537]/90"
             >
               {authMode === 'register'
-                ? lang === 'fr'
-                  ? 'Créer mon compte'
-                  : 'Create account'
+                ? pick(lang, 'Créer mon compte', 'Create account', 'إنشاء حسابي')
                 : authMode === 'login'
-                  ? lang === 'fr'
-                    ? 'Se connecter'
-                    : 'Sign In'
-                  : lang === 'fr'
-                    ? 'Envoyer lien de réinitialisation'
-                    : 'Send reset link'}
+                  ? pick(lang, 'Se connecter', 'Sign In', 'تسجيل الدخول')
+                  : pick(lang, 'Envoyer lien de réinitialisation', 'Send reset link', 'إرسال رابط إعادة التعيين')}
             </button>
           </form>
 
@@ -312,15 +307,11 @@ export function MemberPortalView({
               className="font-semibold hover:text-[#688B44]"
             >
               {authMode === 'login'
-                ? lang === 'fr'
-                  ? 'Pas encore de compte ? Sign Up'
-                  : 'Need an account? Sign Up'
-                : lang === 'fr'
-                  ? 'Déjà inscrit ? Se connecter'
-                  : 'Already have an account? Sign In'}
+                ? pick(lang, 'Pas encore de compte ? Sign Up', 'Need an account? Sign Up', 'ليس لديك حساب؟ سجّل الآن')
+                : pick(lang, 'Déjà inscrit ? Se connecter', 'Already have an account? Sign In', 'مسجل مسبقاً؟ سجّل الدخول')}
             </button>
             <button onClick={() => setAuthMode('reset')} className="hover:text-[#0D2537] underline">
-              {lang === 'fr' ? 'Mot de passe oublié ?' : 'Forgot password?'}
+              {pick(lang, 'Mot de passe oublié ?', 'Forgot password?', 'نسيت كلمة المرور؟')}
             </button>
           </div>
         </div>
@@ -336,12 +327,8 @@ export function MemberPortalView({
             <UserCheck className="w-4 h-4" />
             <span>
               {user.emailVerified
-                ? lang === 'fr'
-                  ? 'Compte vérifié'
-                  : 'Verified account'
-                : lang === 'fr'
-                  ? 'Vérification email en attente'
-                  : 'Email verification pending'}
+                ? pick(lang, 'Compte vérifié', 'Verified account', 'حساب موثق')
+                : pick(lang, 'Vérification email en attente', 'Email verification pending', 'في انتظار التحقق من البريد الإلكتروني')}
             </span>
           </div>
           <h1 className="text-2xl font-bold text-[#0D2537]">
@@ -355,7 +342,7 @@ export function MemberPortalView({
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#C49A6C]/45 text-xs font-semibold text-[#0D2537] hover:bg-[#F8F7F2] self-start sm:self-auto"
         >
           <LogOut className="w-4 h-4" />
-          <span>{lang === 'fr' ? 'Déconnexion' : 'Sign out'}</span>
+          <span>{pick(lang, 'Déconnexion', 'Sign out', 'تسجيل الخروج')}</span>
         </button>
       </div>
 
@@ -366,27 +353,21 @@ export function MemberPortalView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#C49A6C]/25 pb-4">
           <div>
             <h2 className="text-xl font-bold text-[#0D2537]">
-              {lang === 'fr'
-                ? 'Mon Dossier & Profil Personnalisé (Modifiable à tout moment)'
-                : 'My Personalized Stakeholder Dossier (Editable anytime)'}
+              {pick(lang, 'Mon Dossier & Profil Personnalisé (Modifiable à tout moment)', 'My Personalized Stakeholder Dossier (Editable anytime)', 'ملفي وملفي الشخصي المخصص (قابل للتعديل في أي وقت)')}
             </h2>
             <p className="text-xs text-[#0D2537]/65 mt-1">
-              {lang === 'fr'
-                ? 'Les champs s’adaptent automatiquement selon votre rôle dans l’écosystème agricole.'
-                : 'Questions dynamically adapt to your exact role in the agricultural ecosystem.'}
+              {pick(lang, 'Les champs s’adaptent automatiquement selon votre rôle dans l’écosystème agricole.', 'Questions dynamically adapt to your exact role in the agricultural ecosystem.', 'تتكيف الحقول تلقائياً حسب دورك في المنظومة الفلاحية.')}
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#688B44]">
             <ShieldCheck className="w-4 h-4" />
-            <span>{lang === 'fr' ? 'Données protégées' : 'Protected PII'}</span>
+            <span>{pick(lang, 'Données protégées', 'Protected PII', 'بيانات محمية')}</span>
           </span>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-[#0D2537] mb-2">
-            {lang === 'fr'
-              ? '1. Choisissez votre type de profil'
-              : '1. Select your stakeholder profile'}
+            {pick(lang, '1. Choisissez votre type de profil', '1. Select your stakeholder profile', '1. اختر نوع ملفك')}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
             {PROFILE_OPTIONS.map((opt) => (
@@ -394,13 +375,13 @@ export function MemberPortalView({
                 key={opt.id}
                 type="button"
                 onClick={() => setProfileType(opt.id)}
-                className={`text-left px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors ${
+                className={`text-start px-3.5 py-2.5 rounded-lg border text-xs font-semibold transition-colors ${
                   profileType === opt.id
                     ? 'bg-[#0D2537] text-[#F8F7F2] border-[#0D2537]'
                     : 'bg-[#F8F7F2] text-[#0D2537] border-[#C49A6C]/35 hover:border-[#0D2537]'
                 }`}
               >
-                {lang === 'fr' ? opt.fr : opt.en}
+                {pick(lang, opt.fr, opt.en, opt.ar)}
               </button>
             ))}
           </div>
@@ -409,7 +390,7 @@ export function MemberPortalView({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-              {lang === 'fr' ? 'Nom complet / Raison sociale *' : 'Full Name / Entity *'}
+              {pick(lang, 'Nom complet / Raison sociale *', 'Full Name / Entity *', 'الاسم الكامل / الاسم التجاري *')}
             </label>
             <input
               type="text"
@@ -421,7 +402,7 @@ export function MemberPortalView({
           </div>
           <div>
             <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-              {lang === 'fr' ? 'Téléphone / WhatsApp *' : 'Phone / WhatsApp *'}
+              {pick(lang, 'Téléphone / WhatsApp *', 'Phone / WhatsApp *', 'الهاتف / واتساب *')}
             </label>
             <input
               type="tel"
@@ -434,7 +415,7 @@ export function MemberPortalView({
           </div>
           <div>
             <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-              {lang === 'fr' ? 'Pays de résidence' : 'Country'}
+              {pick(lang, 'Pays de résidence', 'Country', 'بلد الإقامة')}
             </label>
             <input
               type="text"
@@ -445,7 +426,7 @@ export function MemberPortalView({
           </div>
           <div>
             <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-              {lang === 'fr' ? 'Ville / Zone ciblée' : 'City / Target Zone'}
+              {pick(lang, 'Ville / Zone ciblée', 'City / Target Zone', 'المدينة / المنطقة المستهدفة')}
             </label>
             <input
               type="text"
@@ -459,29 +440,25 @@ export function MemberPortalView({
         {profileType === 'investor' && (
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 space-y-4">
             <h3 className="text-sm font-bold text-[#0D2537]">
-              {lang === 'fr'
-                ? 'Questionnaire Spécifique Investisseur'
-                : 'Investor Compliance Questionnaire'}
+              {pick(lang, 'Questionnaire Spécifique Investisseur', 'Investor Compliance Questionnaire', 'استبيان خاص بالمستثمر')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Personnalité juridique' : 'Legal Entity Type'}
+                  {pick(lang, 'Personnalité juridique', 'Legal Entity Type', 'الصفة القانونية')}
                 </label>
                 <select
                   value={entityType}
                   onChange={(e) => setEntityType(e.target.value as 'physique' | 'morale')}
                   className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
                 >
-                  <option value="physique">Personne Physique</option>
-                  <option value="morale">Personne Morale (Société)</option>
+                  <option value="physique">{pick(lang, 'Personne Physique', 'Individual', 'شخص طبيعي')}</option>
+                  <option value="morale">{pick(lang, 'Personne Morale (Société)', 'Legal Entity (Company)', 'شخص معنوي (شركة)')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr'
-                    ? 'N° Pièce d’identité (CIN ou Passeport) *'
-                    : 'ID Card (CIN) or Passport Number *'}
+                  {pick(lang, 'N° Pièce d’identité (CIN ou Passeport) *', 'ID Card (CIN) or Passport Number *', 'رقم وثيقة الهوية (البطاقة الوطنية أو جواز السفر) *')}
                 </label>
                 <input
                   type="text"
@@ -494,9 +471,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr'
-                    ? 'Nom de la société (si applicable)'
-                    : 'Company Name (if applicable)'}
+                  {pick(lang, 'Nom de la société (si applicable)', 'Company Name (if applicable)', 'اسم الشركة (إن وُجد)')}
                 </label>
                 <input
                   type="text"
@@ -507,7 +482,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Profession' : 'Profession'}
+                  {pick(lang, 'Profession', 'Profession', 'المهنة')}
                 </label>
                 <input
                   type="text"
@@ -518,25 +493,31 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Fourchette de budget à investir' : 'Target Investment Budget'}
+                  {pick(lang, 'Fourchette de budget à investir', 'Target Investment Budget', 'نطاق الميزانية المخصصة للاستثمار')}
                 </label>
                 <select
                   value={budgetRange}
                   onChange={(e) => setBudgetRange(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
                 >
-                  <option>100 000 – 200 000 MAD</option>
-                  <option>200 000 – 1 000 000 MAD</option>
-                  <option>1 000 000 – 5 000 000 MAD</option>
-                  <option>&gt; 5 000 000 MAD</option>
+                  <option value="100 000 – 200 000 MAD">
+                    {pick(lang, '100 000 – 200 000 MAD', '100,000 – 200,000 MAD', '100 000 – 200 000 درهم')}
+                  </option>
+                  <option value="200 000 – 1 000 000 MAD">
+                    {pick(lang, '200 000 – 1 000 000 MAD', '200,000 – 1,000,000 MAD', '200 000 – 1 000 000 درهم')}
+                  </option>
+                  <option value="1 000 000 – 5 000 000 MAD">
+                    {pick(lang, '1 000 000 – 5 000 000 MAD', '1,000,000 – 5,000,000 MAD', '1 000 000 – 5 000 000 درهم')}
+                  </option>
+                  <option value="> 5 000 000 MAD">
+                    {pick(lang, '> 5 000 000 MAD', '> 5,000,000 MAD', '> 5 000 000 درهم')}
+                  </option>
                 </select>
               </div>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr'
-                  ? 'Que recherchez-vous exactement sur AGRINEX ? *'
-                  : 'What exactly are you looking for on AGRINEX? *'}
+                {pick(lang, 'Que recherchez-vous exactement sur AGRINEX ? *', 'What exactly are you looking for on AGRINEX? *', 'ما الذي تبحث عنه تحديداً في AGRINEX؟ *')}
               </label>
               <textarea
                 rows={3}
@@ -544,9 +525,7 @@ export function MemberPortalView({
                 value={seeking}
                 onChange={(e) => setSeeking(e.target.value)}
                 placeholder={
-                  lang === 'fr'
-                    ? 'Ex: Co-investissement serres tomates 5 ha à Biougra avec gestion complète et export UE...'
-                    : 'E.g., Co-investing in 5 ha tomato greenhouses in Biougra with full audit & EU export...'
+                  pick(lang, 'Ex: Co-investissement serres tomates 5 ha à Biougra avec gestion complète et export UE...', 'E.g., Co-investing in 5 ha tomato greenhouses in Biougra with full audit & EU export...', 'مثال: استثمار مشترك في دفيئات طماطم على 5 هكتارات ببيوكرى مع إدارة كاملة والتصدير إلى أوروبا...')
                 }
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
@@ -558,20 +537,20 @@ export function MemberPortalView({
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Profession / Fonction *' : 'Role / Profession *'}
+                {pick(lang, 'Profession / Fonction *', 'Role / Profession *', 'المهنة / المنصب *')}
               </label>
               <input
                 type="text"
                 required
                 value={profession}
                 onChange={(e) => setProfession(e.target.value)}
-                placeholder="Ex: Responsable Commercial Agricole"
+                placeholder={pick(lang, 'Ex: Responsable Commercial Agricole', 'E.g. Agricultural Sales Manager', 'مثال: مسؤول تجاري فلاحي')}
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Nom de l’entreprise mère *' : 'Parent Company Name *'}
+                {pick(lang, 'Nom de l’entreprise mère *', 'Parent Company Name *', 'اسم الشركة الأم *')}
               </label>
               <input
                 type="text"
@@ -583,16 +562,14 @@ export function MemberPortalView({
             </div>
             <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr'
-                  ? 'Type de service ou projet agricole proposé à la vente *'
-                  : 'Type of agricultural service or project offered *'}
+                {pick(lang, 'Type de service ou projet agricole proposé à la vente *', 'Type of agricultural service or project offered *', 'نوع الخدمة أو المشروع الفلاحي المعروض للبيع *')}
               </label>
               <textarea
                 rows={3}
                 required
                 value={serviceOffered}
                 onChange={(e) => setServiceOffered(e.target.value)}
-                placeholder="Ex: Vente d'engrais solubles certifiés, projet serre clé-en-main à Chtouka..."
+                placeholder={pick(lang, "Ex: Vente d'engrais solubles certifiés, projet serre clé-en-main à Chtouka...", 'E.g. Certified soluble fertilizers, turnkey greenhouse project in Chtouka...', 'مثال: بيع أسمدة ذوابة معتمدة، مشروع دفيئة جاهز بشتوكة...')}
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
             </div>
@@ -603,32 +580,32 @@ export function MemberPortalView({
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Spécialité technique *' : 'Technical Specialty *'}
+                {pick(lang, 'Spécialité technique *', 'Technical Specialty *', 'التخصص التقني *')}
               </label>
               <input
                 type="text"
                 required
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                placeholder="Irrigation, Serres, Agronomie..."
+                placeholder={pick(lang, 'Irrigation, Serres, Agronomie...', 'Irrigation, Greenhouses, Agronomy...', 'السقي، الدفيئات، الهندسة الفلاحية...')}
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Diplôme / Années d’expérience' : 'Qualification / Experience'}
+                {pick(lang, 'Diplôme / Années d’expérience', 'Qualification / Experience', 'الشهادة / سنوات الخبرة')}
               </label>
               <input
                 type="text"
                 value={profession}
                 onChange={(e) => setProfession(e.target.value)}
-                placeholder="Ex: Ingénieur IAV · 8 ans"
+                placeholder={pick(lang, 'Ex: Ingénieur IAV · 8 ans', 'E.g. IAV Engineer · 8 years', 'مثال: مهندس IAV · 8 سنوات')}
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Zones d’intervention' : 'Service Zones'}
+                {pick(lang, 'Zones d’intervention', 'Service Zones', 'مناطق التدخل')}
               </label>
               <input
                 type="text"
@@ -644,7 +621,7 @@ export function MemberPortalView({
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Nom de la société d’intermédiation *' : 'Agency Name *'}
+                {pick(lang, 'Nom de la société d’intermédiation *', 'Agency Name *', 'اسم شركة الوساطة *')}
               </label>
               <input
                 type="text"
@@ -656,7 +633,7 @@ export function MemberPortalView({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Capacité d’ouvriers mobilisables' : 'Available Workforce Size'}
+                {pick(lang, 'Capacité d’ouvriers mobilisables', 'Available Workforce Size', 'عدد العمال القابلين للتعبئة')}
               </label>
               <input
                 type="text"
@@ -667,7 +644,7 @@ export function MemberPortalView({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Spécialités (récolte, taille, serres)' : 'Workforce Specialties'}
+                {pick(lang, 'Spécialités (récolte, taille, serres)', 'Workforce Specialties', 'التخصصات (الحصاد، التقليم، الدفيئات)')}
               </label>
               <input
                 type="text"
@@ -682,32 +659,28 @@ export function MemberPortalView({
         {profileType === 'transporter' && (
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 space-y-4">
             <h3 className="text-sm font-bold text-[#0D2537]">
-              {lang === 'fr'
-                ? 'Vérification Flotte & Documents Transporteur'
-                : 'Carrier Fleet & Compliance Documents'}
+              {pick(lang, 'Vérification Flotte & Documents Transporteur', 'Carrier Fleet & Compliance Documents', 'التحقق من الأسطول ووثائق الناقل')}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Type de véhicule *' : 'Vehicle Type *'}
+                  {pick(lang, 'Type de véhicule *', 'Vehicle Type *', 'نوع المركبة *')}
                 </label>
                 <select
                   value={vehicleType}
                   onChange={(e) => setVehicleType(e.target.value)}
                   className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
                 >
-                  <option>Camion Transit</option>
-                  <option>Camion Frigorifique</option>
-                  <option>Semi-Remorque Export</option>
-                  <option>Camion Plateau / Benne</option>
-                  <option>Autre utilitaire agricole</option>
+                  <option value="Camion Transit">{pick(lang, 'Camion Transit', 'Box Truck', 'شاحنة نقل')}</option>
+                  <option value="Camion Frigorifique">{pick(lang, 'Camion Frigorifique', 'Refrigerated Truck', 'شاحنة مبردة')}</option>
+                  <option value="Semi-Remorque Export">{pick(lang, 'Semi-Remorque Export', 'Export Semi-Trailer', 'مقطورة تصدير')}</option>
+                  <option value="Camion Plateau / Benne">{pick(lang, 'Camion Plateau / Benne', 'Flatbed / Tipper Truck', 'شاحنة منصة / قلابة')}</option>
+                  <option value="Autre utilitaire agricole">{pick(lang, 'Autre utilitaire agricole', 'Other agricultural utility vehicle', 'مركبة فلاحية أخرى')}</option>
                 </select>
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr'
-                    ? 'N° Immatriculation / Carte Grise *'
-                    : 'Plate / Registration No. *'}
+                  {pick(lang, 'N° Immatriculation / Carte Grise *', 'Plate / Registration No. *', 'رقم التسجيل / البطاقة الرمادية *')}
                 </label>
                 <input
                   type="text"
@@ -720,7 +693,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'N° Permis de Conduire *' : 'Driver License No. *'}
+                  {pick(lang, 'N° Permis de Conduire *', 'Driver License No. *', 'رقم رخصة السياقة *')}
                 </label>
                 <input
                   type="text"
@@ -732,7 +705,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Photo / Justificatif Carte Grise' : 'Vehicle Registration Photo'}
+                  {pick(lang, 'Photo / Justificatif Carte Grise', 'Vehicle Registration Photo', 'صورة / إثبات البطاقة الرمادية')}
                 </label>
                 <input
                   type="file"
@@ -746,7 +719,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Photo / Justificatif Permis de Conduire' : 'Driver License Photo'}
+                  {pick(lang, 'Photo / Justificatif Permis de Conduire', 'Driver License Photo', 'صورة / إثبات رخصة السياقة')}
                 </label>
                 <input
                   type="file"
@@ -760,7 +733,7 @@ export function MemberPortalView({
               </div>
               <div>
                 <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                  {lang === 'fr' ? 'Horaires de disponibilité *' : 'Availability Hours *'}
+                  {pick(lang, 'Horaires de disponibilité *', 'Availability Hours *', 'ساعات التوفر *')}
                 </label>
                 <input
                   type="text"
@@ -773,13 +746,13 @@ export function MemberPortalView({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr' ? 'Prestations & trajets assurés' : 'Services & Routes Covered'}
+                {pick(lang, 'Prestations & trajets assurés', 'Services & Routes Covered', 'الخدمات والمسارات المضمونة')}
               </label>
               <input
                 type="text"
                 value={serviceOffered}
                 onChange={(e) => setServiceOffered(e.target.value)}
-                placeholder="Ex: Transport maraîcher Biougra -> Agadir / Casablanca / Tanger Med"
+                placeholder={pick(lang, 'Ex: Transport maraîcher Biougra -> Agadir / Casablanca / Tanger Med', 'E.g. Produce transport Biougra -> Agadir / Casablanca / Tangier Med', 'مثال: نقل خضروات بيوكرى -> أكادير / الدار البيضاء / طنجة المتوسط')}
                 className="w-full px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-sm"
               />
             </div>
@@ -790,9 +763,7 @@ export function MemberPortalView({
           <div className="p-5 rounded-xl bg-[#F8F7F2] border border-[#C49A6C]/30 space-y-4">
             <div className="flex items-center justify-between gap-4">
               <h3 className="text-sm font-bold text-[#0D2537]">
-                {lang === 'fr'
-                  ? 'Profil Libre Personnalisable (Champs sur mesure)'
-                  : 'Custom Stakeholder Profile Builder'}
+                {pick(lang, 'Profil Libre Personnalisable (Champs sur mesure)', 'Custom Stakeholder Profile Builder', 'ملف حر قابل للتخصيص (حقول مخصصة)')}
               </h3>
               <button
                 type="button"
@@ -800,14 +771,12 @@ export function MemberPortalView({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D2537] text-white text-xs font-medium"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>{lang === 'fr' ? 'Ajouter un champ' : 'Add field'}</span>
+                <span>{pick(lang, 'Ajouter un champ', 'Add field', 'إضافة حقل')}</span>
               </button>
             </div>
             <div>
               <label className="block text-xs font-medium text-[#0D2537]/75 mb-1">
-                {lang === 'fr'
-                  ? 'Intitulé exact de votre profil / rôle'
-                  : 'Your Custom Role Title'}
+                {pick(lang, 'Intitulé exact de votre profil / rôle', 'Your Custom Role Title', 'المسمى الدقيق لملفك / دورك')}
               </label>
               <input
                 type="text"
@@ -827,7 +796,7 @@ export function MemberPortalView({
                       next[idx].key = e.target.value;
                       setCustomRows(next);
                     }}
-                    placeholder={lang === 'fr' ? 'Nom du champ (ex: Certification)' : 'Field name'}
+                    placeholder={pick(lang, 'Nom du champ (ex: Certification)', 'Field name', 'اسم الحقل (مثال: شهادة)')}
                     className="col-span-5 px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-xs"
                   />
                   <input
@@ -838,14 +807,14 @@ export function MemberPortalView({
                       next[idx].val = e.target.value;
                       setCustomRows(next);
                     }}
-                    placeholder={lang === 'fr' ? 'Votre réponse' : 'Value'}
+                    placeholder={pick(lang, 'Votre réponse', 'Value', 'جوابك')}
                     className="col-span-6 px-3 py-2 rounded-lg border border-[#C49A6C]/40 bg-white text-xs"
                   />
                   <button
                     type="button"
                     onClick={() => setCustomRows((r) => r.filter((_, i) => i !== idx))}
                     className="col-span-1 p-2 text-red-700 hover:bg-red-50 rounded"
-                    aria-label="Supprimer champ"
+                    aria-label={pick(lang, 'Supprimer champ', 'Remove field', 'حذف الحقل')}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -868,23 +837,19 @@ export function MemberPortalView({
           className="px-6 py-3 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-sm font-semibold hover:bg-[#0D2537]/90 disabled:opacity-50"
         >
           {savingProfile
-            ? lang === 'fr'
-              ? 'Sauvegarde en cours...'
-              : 'Saving...'
-            : lang === 'fr'
-              ? 'Enregistrer & Soumettre mon dossier'
-              : 'Save & Submit my dossier'}
+            ? pick(lang, 'Sauvegarde en cours...', 'Saving...', 'جارٍ الحفظ...')
+            : pick(lang, 'Enregistrer & Soumettre mon dossier', 'Save & Submit my dossier', 'حفظ وإرسال ملفي')}
         </button>
       </form>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-6 space-y-4">
           <h3 className="text-lg font-bold text-[#0D2537]">
-            {lang === 'fr' ? 'Mes Commandes (Cash on Delivery)' : 'My Orders (Cash on Delivery)'}
+            {pick(lang, 'Mes Commandes (Cash on Delivery)', 'My Orders (Cash on Delivery)', 'طلباتي (الدفع عند التسليم)')}
           </h3>
           {myOrders.length === 0 ? (
             <p className="text-xs text-[#0D2537]/65">
-              {lang === 'fr' ? 'Aucune commande passée pour le moment.' : 'No orders placed yet.'}
+              {pick(lang, 'Aucune commande passée pour le moment.', 'No orders placed yet.', 'لم يتم إجراء أي طلب بعد.')}
             </p>
           ) : (
             <div className="space-y-3">
@@ -895,10 +860,10 @@ export function MemberPortalView({
                 >
                   <div>
                     <p className="text-sm font-semibold text-[#0D2537] tabular-nums">
-                      {ord.orderNumber} · {ord.totalMad.toLocaleString('fr-FR')} MAD
+                      {ord.orderNumber} · {ord.totalMad.toLocaleString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))} MAD
                     </p>
                     <p className="text-xs text-[#0D2537]/70">
-                      Statut: {ord.status} · {ord.city}
+                      {pick(lang, 'Statut', 'Status', 'الحالة')}: {orderStatusLabel(lang, ord.status)} · {ord.city}
                     </p>
                   </div>
                   <button
@@ -916,11 +881,11 @@ export function MemberPortalView({
 
         <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-6 space-y-4">
           <h3 className="text-lg font-bold text-[#0D2537]">
-            {lang === 'fr' ? 'Mes Réunions Tripartites' : 'My Tripartite Meetings'}
+            {pick(lang, 'Mes Réunions Tripartites', 'My Tripartite Meetings', 'اجتماعاتي الثلاثية')}
           </h3>
           {myMeetings.length === 0 ? (
             <p className="text-xs text-[#0D2537]/65">
-              {lang === 'fr' ? 'Aucune réunion programmée.' : 'No meetings scheduled yet.'}
+              {pick(lang, 'Aucune réunion programmée.', 'No meetings scheduled yet.', 'لا توجد اجتماعات مجدولة.')}
             </p>
           ) : (
             <div className="space-y-3">
@@ -931,7 +896,9 @@ export function MemberPortalView({
                 >
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-semibold text-[#0D2537]">{mtg.transactionType}</p>
-                    <span className="text-xs text-[#688B44] font-medium">{mtg.status}</span>
+                    <span className="text-xs text-[#688B44] font-medium">
+                      {meetingStatusLabel(lang, mtg.status)}
+                    </span>
                   </div>
                   <p className="text-xs text-[#0D2537]/75 tabular-nums">
                     {mtg.meetingDate} · {mtg.meetingTime} · {mtg.targetParty}

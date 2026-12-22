@@ -43,8 +43,10 @@ CREATE TABLE IF NOT EXISTS products (
   id TEXT PRIMARY KEY,
   title_fr TEXT NOT NULL,
   title_en TEXT,
+  title_ar TEXT,
   description_fr TEXT,
   description_en TEXT,
+  description_ar TEXT,
   product_type TEXT NOT NULL CHECK (product_type IN ('physical', 'digital', 'subscription')),
   category TEXT NOT NULL CHECK (category IN ('engrais', 'semences', 'irrigation', 'transport', 'etudes', 'abonnements')),
   location TEXT NOT NULL,
@@ -62,9 +64,12 @@ CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
   title_fr TEXT NOT NULL,
   title_en TEXT,
+  title_ar TEXT,
   summary_fr TEXT,
   summary_en TEXT,
+  summary_ar TEXT,
   category TEXT NOT NULL,
+  category_ar TEXT,
   location TEXT NOT NULL,
   lat DOUBLE PRECISION NOT NULL,
   lng DOUBLE PRECISION NOT NULL,
@@ -81,17 +86,32 @@ CREATE TABLE IF NOT EXISTS articles (
   id TEXT PRIMARY KEY,
   title_fr TEXT NOT NULL,
   title_en TEXT,
+  title_ar TEXT,
   excerpt_fr TEXT,
   excerpt_en TEXT,
+  excerpt_ar TEXT,
   content_fr TEXT NOT NULL,
   content_en TEXT,
+  content_ar TEXT,
   category TEXT NOT NULL,
+  category_ar TEXT,
   read_time TEXT,
   image_url TEXT,
   published_at TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migrations for trilingual (FR/EN/AR) catalog content
+ALTER TABLE products ADD COLUMN IF NOT EXISTS title_ar TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS description_ar TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS title_ar TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS summary_ar TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS category_ar TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS title_ar TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS excerpt_ar TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS content_ar TEXT;
+ALTER TABLE articles ADD COLUMN IF NOT EXISTS category_ar TEXT;
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,

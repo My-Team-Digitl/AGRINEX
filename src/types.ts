@@ -1,4 +1,4 @@
-export type Language = 'fr' | 'en';
+export type Language = 'fr' | 'en' | 'ar';
 
 export type PageId =
   | 'home'
@@ -58,9 +58,12 @@ export interface AgriProject {
   id: string;
   titleFr: string;
   titleEn: string;
+  titleAr?: string;
   summaryFr: string;
   summaryEn: string;
+  summaryAr?: string;
   category: string;
+  categoryAr?: string;
   location: string;
   lat: number;
   lng: number;
@@ -85,8 +88,10 @@ export interface Product {
   id: string;
   titleFr: string;
   titleEn: string;
+  titleAr?: string;
   descriptionFr: string;
   descriptionEn: string;
+  descriptionAr?: string;
   productType: ProductType;
   category: ProductCategory;
   location: string;
@@ -152,11 +157,15 @@ export interface Article {
   id: string;
   titleFr: string;
   titleEn: string;
+  titleAr?: string;
   excerptFr: string;
   excerptEn: string;
+  excerptAr?: string;
   contentFr: string;
   contentEn: string;
+  contentAr?: string;
   category: string;
+  categoryAr?: string;
   readTime: string;
   imageUrl: string;
   publishedAt: string;
