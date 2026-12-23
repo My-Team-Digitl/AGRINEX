@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type {
   Language,
+  LeadRecord,
   MeetingRecord,
   OrderRecord,
   ProfileType,
@@ -82,6 +83,7 @@ export function MemberPortalView({
   const [profileSavedMsg, setProfileSavedMsg] = useState<string | null>(null);
   const [myOrders, setMyOrders] = useState<OrderRecord[]>([]);
   const [myMeetings, setMyMeetings] = useState<MeetingRecord[]>([]);
+  const [myLeads, setMyLeads] = useState<LeadRecord[]>([]);
 
   useEffect(() => {
     if (!authReady || !user) return;
@@ -118,9 +120,14 @@ export function MemberPortalView({
         }
         onProfileSaved(d);
 
-        const [orders, meetings] = await Promise.all([api.orders.mine(), api.meetings.mine()]);
+        const [orders, meetings, leads] = await Promise.all([
+          api.orders.mine(),
+          api.meetings.mine(),
+          api.leads.mine(),
+        ]);
         setMyOrders(orders);
         setMyMeetings(meetings);
+        setMyLeads(leads);
       } catch (err) {
         console.error('Member load error:', err);
       }
@@ -925,6 +932,41 @@ export function MemberPortalView({
             </div>
           )}
         </div>
+      </div>
+
+      <div className="bg-white border border-[#C49A6C]/35 rounded-xl p-6 space-y-4">
+        <h3 className="text-lg font-bold text-[#0D2537]">
+          {pick(lang, 'Mes Messages Envoyés (privés)', 'My Sent Messages (private)', 'رسائلي المرسلة (خاصة)')}
+        </h3>
+        <p className="text-xs text-[#0D2537]/65">
+          {pick(lang, 'Visible uniquement par vous et l’administration AGRINEX.', 'Visible only to you and AGRINEX administration.', 'مرئية فقط لك ولإدارة AGRINEX.')}
+        </p>
+        {myLeads.length === 0 ? (
+          <p className="text-xs text-[#0D2537]/65">
+            {pick(lang, 'Aucune demande envoyée pour le moment.', 'No inquiries sent yet.', 'لم يتم إرسال أي طلب بعد.')}
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {myLeads.map((lead) => (
+              <div
+                key={lead.id}
+                className="p-3.5 rounded-lg bg-[#F8F7F2] border border-[#C49A6C]/25 space-y-1"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-[#0D2537]">{lead.subject}</p>
+                  {lead.createdAt ? (
+                    <span className="text-[11px] text-[#0D2537]/55 tabular-nums">
+                      {new Date(String(lead.createdAt)).toLocaleDateString(
+                        pick(lang, 'fr-FR', 'en-GB', 'ar-MA')
+                      )}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="text-xs text-[#0D2537]/75 whitespace-pre-line">{lead.message}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

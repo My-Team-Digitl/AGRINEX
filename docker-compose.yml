@@ -9,7 +9,7 @@ services:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - agrinex_pgdata:/var/lib/postgresql/data
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agrinex} -d ${POSTGRES_DB:-agrinex}"]
       interval: 5s
@@ -17,22 +17,42 @@ services:
       retries: 10
     restart: unless-stopped
 
-  agrinex:
+  backend:
     build:
-      context: .
-      args:
-        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
-        VITE_GA_MEASUREMENT_ID: ${VITE_GA_MEASUREMENT_ID:-}
+      context: ./backend
     ports:
-      - "3000:3000"
+      - "${BACKEND_PORT:-3000}:3000"
+    # App settings (AUTH_SECRET, ADMIN_NOTIFICATION_EMAIL, EMAIL_WEBHOOK_URL, ...) come from backend/.env
     env_file:
-      - path: .env
+      - path: ./backend/.env
         required: false
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql://agrinex:agrinex@postgres:5432/agrinex}
-      AUTH_SECRET: ${AUTH_SECRET:-agrinex-dev-secret-change-in-production}
+      PORT: 3000
+      # Inside Compose the API always talks to the postgres service
+      DATABASE_URL: postgresql://${POSTGRES_USER:-agrinex}:${POSTGRES_PASSWORD:-agrinex}@postgres:5432/${POSTGRES_DB:-agrinex}
     depends_on:
       postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    # VITE_* build-time settings come from frontend/.env (see frontend/.env.example)
+    build:
+      context: ./frontend
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    environment:
+      PORT: 8080
+      # serve.ts proxies /api/* to the backend service inside the Compose network
+      BACKEND_URL: http://backend:3000
+    depends_on:
+      backend:
         condition: service_healthy
     restart: unless-stopped
 

@@ -2,6 +2,7 @@
 
 ## 1. Data Invariants
 - Every document in `users`, `orders`, `meetings`, and `leads` must belong to a verified authenticated UID (`request.auth.token.email_verified == true` and `userId/uid == request.auth.uid`), except authorized admin reads/updates (`Agrinex.support1@gmail.com` with `email_verified == true` or explicit `/admins/{uid}` document).
+- Private collections (`users`, `orders`, `meetings`, `leads`, `admins`) are readable only by the document owner or an admin: `get`/`list` are denied to every other authenticated user. `/admins/{uid}` is readable by that admin or another admin, listable by admins only, and never writable from clients.
 - Users cannot self-assign `isAdmin: true` or `verified: true` on `users/{uid}` create or update.
 - `orders` must start in `status: 'pending'` with `paymentMethod: 'cash_on_delivery'` and cannot skip states; once `delivered` or `cancelled`, non-admins cannot mutate the order.
 - `meetings` must start in `status: 'scheduled'`; once `completed` or `cancelled`, non-admins cannot mutate the meeting.

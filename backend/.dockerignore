@@ -1,0 +1,16 @@
+node_modules
+build
+coverage
+.env
+.env.*
+!.env.example
+*.log
+Dockerfile*
+docker-compose*.yml
+compose*.yml
+README.md
+firestore.rules
+firestore.rules.test.ts
+firebase-*.json
+security_spec.md
+metadata.json

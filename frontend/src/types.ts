@@ -171,6 +171,17 @@ export interface Article {
   publishedAt: string;
 }
 
+export interface LeadRecord {
+  id: string;
+  userId: string;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  createdAt?: unknown;
+}
+
 export interface EmailReceipt {
   id: string;
   to: string;

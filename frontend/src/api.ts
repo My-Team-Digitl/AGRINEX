@@ -1,6 +1,7 @@
 import type {
   AgriProject,
   Article,
+  LeadRecord,
   MeetingRecord,
   OrderRecord,
   Product,
@@ -36,6 +37,11 @@ export interface BackupStatus {
 }
 
 const TOKEN_KEY = 'agrinex_token';
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+export function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
 
 export function getStoredToken(): string | null {
   try {
@@ -64,7 +70,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(apiUrl(path), { ...options, headers });
   const text = await res.text();
   let data: any = null;
   try {
@@ -182,6 +188,10 @@ export const api = {
     async create(payload: Record<string, unknown>): Promise<void> {
       await request('/api/leads', { method: 'POST', body: JSON.stringify(payload) });
     },
+    async mine(): Promise<LeadRecord[]> {
+      const data = await request<{ leads: LeadRecord[] }>('/api/leads/me');
+      return data.leads;
+    },
   },
 
   admin: {
@@ -203,6 +213,10 @@ export const api = {
     async listUsers(): Promise<UserProfile[]> {
       const data = await request<{ users: UserProfile[] }>('/api/admin/users');
       return data.users;
+    },
+    async listLeads(): Promise<LeadRecord[]> {
+      const data = await request<{ leads: LeadRecord[] }>('/api/admin/leads');
+      return data.leads;
     },
     async backupStatus(): Promise<BackupStatus> {
       const data = await request<{ status: BackupStatus }>('/api/admin/backups/status');

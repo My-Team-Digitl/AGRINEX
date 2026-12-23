@@ -202,6 +202,7 @@ export default function App() {
         currentPage={page}
         onNavigate={setPage}
         isSignedIn={Boolean(user)}
+        isAdmin={isAdmin}
       />
 
       <UtilityRibbon

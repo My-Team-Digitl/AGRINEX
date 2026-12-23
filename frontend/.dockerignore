@@ -3,10 +3,8 @@ dist
 build
 coverage
 .gmp_cache
-.git
-.gitignore
-.env
 .env.*
+!.env.example
 *.log
 Dockerfile*
 docker-compose*.yml

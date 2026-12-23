@@ -16,6 +16,7 @@ import type {
   AgriProject,
   Article,
   Language,
+  LeadRecord,
   MeetingRecord,
   OrderRecord,
   Product,
@@ -49,7 +50,7 @@ import {
   tField,
 } from '../utils/i18n';
 
-type AdminTab = 'products' | 'projects' | 'articles' | 'orders' | 'meetings' | 'members';
+type AdminTab = 'products' | 'projects' | 'articles' | 'orders' | 'meetings' | 'leads' | 'members';
 
 export function AdminDashboardView({
   lang,
@@ -71,6 +72,7 @@ export function AdminDashboardView({
   const [tab, setTab] = useState<AdminTab>('products');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [meetings, setMeetings] = useState<MeetingRecord[]>([]);
+  const [leads, setLeads] = useState<LeadRecord[]>([]);
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
@@ -132,14 +134,16 @@ export function AdminDashboardView({
     if (!isAuthorizedAdmin) return;
     const fetchOps = async () => {
       try {
-        const [ordersData, meetingsData, usersData, backup] = await Promise.all([
+        const [ordersData, meetingsData, leadsData, usersData, backup] = await Promise.all([
           api.admin.listOrders(),
           api.admin.listMeetings(),
+          api.admin.listLeads(),
           api.admin.listUsers(),
           api.admin.backupStatus(),
         ]);
         setOrders(ordersData);
         setMeetings(meetingsData);
+        setLeads(leadsData);
         setMembers(usersData);
         setBackupStatus(backup);
       } catch (err) {
@@ -750,6 +754,15 @@ export function AdminDashboardView({
                 `Réunions (${meetings.length})`,
                 `Meetings (${meetings.length})`,
                 `الاجتماعات (${meetings.length})`
+              ),
+            },
+            {
+              id: 'leads',
+              label: pick(
+                lang,
+                `Demandes (${leads.length})`,
+                `Inquiries (${leads.length})`,
+                `الطلبات (${leads.length})`
               ),
             },
             {
@@ -1392,7 +1405,49 @@ export function AdminDashboardView({
         </div>
       )}
 
-      {/* TAB 6: MEMBERS */}
+      {/* TAB 6: LEADS (private inquiries, admin-only view) */}
+      {tab === 'leads' && (
+        <div className="bg-white border border-[#C49A6C]/35 rounded-xl overflow-x-auto">
+          <table className="w-full text-start text-xs">
+            <thead className="bg-[#F8F7F2] border-b border-[#C49A6C]/25">
+              <tr>
+                <th className="p-3.5">{pick(lang, 'Expéditeur', 'Sender', 'المرسل')}</th>
+                <th className="p-3.5">{pick(lang, 'Contact', 'Contact', 'الاتصال')}</th>
+                <th className="p-3.5">{pick(lang, 'Sujet', 'Subject', 'الموضوع')}</th>
+                <th className="p-3.5">{pick(lang, 'Message', 'Message', 'الرسالة')}</th>
+                <th className="p-3.5">{pick(lang, 'Date', 'Date', 'التاريخ')}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#C49A6C]/20">
+              {leads.map((l) => (
+                <tr key={l.id}>
+                  <td className="p-3.5 font-medium">{l.name}</td>
+                  <td className="p-3.5">
+                    {l.email}
+                    {l.phone ? ` · ${l.phone}` : ''}
+                  </td>
+                  <td className="p-3.5">{l.subject}</td>
+                  <td className="p-3.5 max-w-xs whitespace-pre-line">{l.message}</td>
+                  <td className="p-3.5 tabular-nums">
+                    {l.createdAt
+                      ? new Date(String(l.createdAt)).toLocaleDateString(pick(lang, 'fr-FR', 'en-GB', 'ar-MA'))
+                      : '-'}
+                  </td>
+                </tr>
+              ))}
+              {leads.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="p-5 text-center text-[#0D2537]/60">
+                    {pick(lang, 'Aucune demande pour le moment.', 'No inquiries yet.', 'لا توجد طلبات بعد.')}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 7: MEMBERS */}
       {tab === 'members' && (
         <div className="space-y-4">
           <div className="flex gap-2">

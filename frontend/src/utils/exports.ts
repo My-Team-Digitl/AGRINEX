@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { apiUrl } from '../api';
 import type { EmailReceipt, MeetingRecord, OrderRecord } from '../types';
 
 export function exportRowsToCsv(filename: string, headers: string[], rows: (string | number | boolean)[][]) {
@@ -242,7 +243,7 @@ export async function dispatchTransactionalEmail(
   payload: Record<string, unknown> = {}
 ): Promise<EmailReceipt | null> {
   try {
-    const res = await fetch('/api/notify', {
+    const res = await fetch(apiUrl('/api/notify'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type, recipientEmail, subject, summary, payload }),

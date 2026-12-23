@@ -1,0 +1,23 @@
+{
+  "name": "agrinex-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun run src/index.ts",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "hono": "^4.6.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "@types/bun": "^1.2.0",
+    "@types/pg": "^8.23.1",
+    "eslint": "^10.17.0",
+    "typescript": "^7.0.2"
+  }
+}

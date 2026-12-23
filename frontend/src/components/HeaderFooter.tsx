@@ -11,12 +11,14 @@ export function TopHeader({
   currentPage,
   onNavigate,
   isSignedIn,
+  isAdmin,
 }: {
   lang: Language;
   onChangeLang: (lang: Language) => void;
   currentPage: PageId;
   onNavigate: (page: PageId) => void;
   isSignedIn: boolean;
+  isAdmin?: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const t = copy[lang];
@@ -120,12 +122,14 @@ export function TopHeader({
             >
               {t.subNav.blog}
             </button>
-            <button
-              onClick={() => go('admin')}
-              className="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-[#C49A6C]/30 text-[#0D2537]"
-            >
-              {t.subNav.admin}
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => go('admin')}
+                className="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-[#C49A6C]/30 text-[#0D2537]"
+              >
+                {t.subNav.admin}
+              </button>
+            )}
           </div>
           <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#C49A6C]/25">
             <span className="text-xs font-medium text-[#0D2537]/70">
@@ -188,10 +192,14 @@ export function UtilityRibbon({
     { id: 'pricing', label: t.subNav.pricing },
     { id: 'faq', label: t.subNav.faq },
     { id: 'blog', label: t.subNav.blog },
-    {
-      id: 'admin',
-      label: isAdmin ? `${t.subNav.admin} · ${pick(lang, 'Accès', 'Access', 'دخول')}` : t.subNav.admin,
-    },
+    ...(isAdmin
+      ? [
+          {
+            id: 'admin' as PageId,
+            label: `${t.subNav.admin} · ${pick(lang, 'Accès', 'Access', 'دخول')}`,
+          },
+        ]
+      : []),
   ];
 
   return (
