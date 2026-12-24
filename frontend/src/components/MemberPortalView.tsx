@@ -4,7 +4,9 @@ import {
   Download,
   ExternalLink,
   LogOut,
+  MailCheck,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Trash2,
   UserCheck,
@@ -17,7 +19,12 @@ import type {
   ProfileType,
   UserProfile,
 } from '../types';
-import { ADMIN_EMAIL, api, type AuthUser } from '../api';
+import {
+  ADMIN_EMAIL,
+  api,
+  type AuthUser,
+  type EmailVerificationDelivery,
+} from '../api';
 import {
   buildGoogleCalendarUrl,
   dispatchTransactionalEmail,
@@ -52,6 +59,12 @@ export function MemberPortalView({
   const [authError, setAuthError] = useState<string | null>(null);
   const [authMessage, setAuthMessage] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
+
+  const [verificationNotice, setVerificationNotice] =
+    useState<EmailVerificationDelivery | null>(null);
+  const [verificationError, setVerificationError] = useState<string | null>(null);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const [profileType, setProfileType] = useState<ProfileType>('investor');
   const [fullName, setFullName] = useState('');
@@ -136,6 +149,14 @@ export function MemberPortalView({
     void loadMemberData();
   }, [authReady, user?.uid]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((seconds) => Math.max(0, seconds - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
   const handleAuthAction = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
@@ -143,12 +164,23 @@ export function MemberPortalView({
     setAuthBusy(true);
     try {
       if (authMode === 'register') {
-        await api.auth.register(email.trim(), password);
+        const result = await api.auth.register(email.trim(), password, undefined, lang);
+        setVerificationNotice(result.emailVerification);
+        setVerificationError(null);
+        setResendCooldown(0);
         setAuthMessage(
-          pick(lang, 'Compte créé ! Vous êtes maintenant connecté.', 'Account created! You are now signed in.', 'تم إنشاء الحساب! أنت الآن متصل.')
+          pick(
+            lang,
+            'Compte créé ! Vérifiez votre boîte mail pour activer votre compte.',
+            'Account created! Check your inbox to activate your account.',
+            'تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتفعيل حسابك.'
+          )
         );
       } else if (authMode === 'login') {
         await api.auth.login(email.trim(), password);
+        setVerificationNotice(null);
+        setVerificationError(null);
+        setResendCooldown(0);
       } else {
         await api.auth.requestPasswordReset(email.trim());
         setAuthMessage(
@@ -160,6 +192,24 @@ export function MemberPortalView({
       setAuthError(msg);
     } finally {
       setAuthBusy(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!user || user.emailVerified) return;
+    setResendBusy(true);
+    setVerificationError(null);
+    try {
+      const delivery = await api.auth.resendVerification(lang);
+      setVerificationNotice(delivery);
+      setResendCooldown(60);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setVerificationError(msg);
+      const match = msg.match(/(\d+)\s*s/);
+      if (match) setResendCooldown(Number(match[1]) || 30);
+    } finally {
+      setResendBusy(false);
     }
   };
 
@@ -352,6 +402,71 @@ export function MemberPortalView({
           <span>{pick(lang, 'Déconnexion', 'Sign out', 'تسجيل الخروج')}</span>
         </button>
       </div>
+
+      {!user.emailVerified && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <MailCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold text-amber-900">
+                {pick(lang, 'Vérifiez votre adresse email', 'Verify your email address', 'تحقق من بريدك الإلكتروني')}
+              </p>
+              <p className="text-xs text-amber-900/80 leading-relaxed">
+                {pick(
+                  lang,
+                  `Un lien de vérification a été envoyé à ${user.email}. Ouvrez-le pour activer toutes les fonctionnalités de votre espace membre.`,
+                  `A verification link was sent to ${user.email}. Open it to unlock all member space features.`,
+                  `تم إرسال رابط تحقق إلى ${user.email}. افتحه لتفعيل جميع ميزات مساحة العضو.`
+                )}
+              </p>
+              {verificationNotice && !verificationNotice.sent && !verificationNotice.devUrl && (
+                <p className="text-xs text-amber-900/80">
+                  {pick(
+                    lang,
+                    'L’envoi d’emails n’est pas encore configuré sur le serveur. Contactez l’administrateur ou réessayez plus tard.',
+                    'Email delivery is not configured on the server yet. Contact the administrator or try again later.',
+                    'لم يتم إعداد إرسال البريد الإلكتروني على الخادم بعد. اتصل بالمشرف أو أعد المحاولة لاحقاً.'
+                  )}
+                </p>
+              )}
+              {verificationNotice?.devUrl && (
+                <p className="text-xs text-amber-900/90">
+                  {pick(lang, 'Mode développement : ', 'Development mode: ', 'وضع التطوير: ')}
+                  <a href={verificationNotice.devUrl} className="underline font-semibold break-all">
+                    {pick(lang, 'ouvrir le lien de vérification', 'open verification link', 'افتح رابط التحقق')}
+                  </a>
+                </p>
+              )}
+              {verificationError && <p className="text-xs text-red-700">{verificationError}</p>}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleResendVerification()}
+            disabled={resendBusy || resendCooldown > 0}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#0D2537] text-[#F8F7F2] text-xs font-semibold hover:bg-[#0D2537]/90 disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+          >
+            <RefreshCw className={`w-4 h-4 ${resendBusy ? 'animate-spin' : ''}`} />
+            <span>
+              {resendCooldown > 0
+                ? pick(
+                    lang,
+                    `Renvoyer dans ${resendCooldown} s`,
+                    `Resend in ${resendCooldown}s`,
+                    `إعادة الإرسال خلال ${resendCooldown} ث`
+                  )
+                : resendBusy
+                  ? pick(lang, 'Envoi...', 'Sending...', 'جارٍ الإرسال...')
+                  : pick(
+                      lang,
+                      'Renvoyer l’email de vérification',
+                      'Resend verification email',
+                      'إعادة إرسال بريد التحقق'
+                    )}
+            </span>
+          </button>
+        </div>
+      )}
 
       <form
         onSubmit={handleSaveProfile}

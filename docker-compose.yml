@@ -22,7 +22,7 @@ services:
       context: ./backend
     ports:
       - "${BACKEND_PORT:-3000}:3000"
-    # App settings (AUTH_SECRET, ADMIN_NOTIFICATION_EMAIL, EMAIL_WEBHOOK_URL, ...) come from backend/.env
+    # App settings (AUTH_SECRET, ADMIN_NOTIFICATION_EMAIL, EMAIL_PROVIDER, EMAIL_API_KEY, APP_URL, ...) come from backend/.env
     env_file:
       - path: ./backend/.env
         required: false

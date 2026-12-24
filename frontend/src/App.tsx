@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { api, type AuthUser } from './api';
+import { initAnalytics, trackPageView } from './utils/analytics';
 import { dirOf, pick } from './utils/i18n';
 import type {
   AgriProject,
@@ -61,6 +62,9 @@ export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [emailVerifyStatus, setEmailVerifyStatus] = useState<
+    'idle' | 'verifying' | 'success' | 'error'
+  >('idle');
 
   const [products, setProducts] = useState<Product[]>(SEED_PRODUCTS);
   const [projects, setProjects] = useState<AgriProject[]>(SEED_PROJECTS);
@@ -79,15 +83,11 @@ export default function App() {
     return () => window.removeEventListener('gmp-quota-exceeded', onQuota);
   }, []);
 
-  // Optional Google Analytics 4 injection when VITE_GA_MEASUREMENT_ID is configured
+  // Google Analytics 4 when VITE_GA_MEASUREMENT_ID is configured (SPA page tracking)
   useEffect(() => {
-    const gaId = import.meta.env.VITE_GA_MEASUREMENT_ID;
-    if (!gaId) return;
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;
-    document.head.appendChild(script);
-  }, []);
+    initAnalytics();
+    trackPageView(page, lang);
+  }, [page, lang]);
 
   // Session restore from the PostgreSQL API
   useEffect(() => {
@@ -110,6 +110,30 @@ export default function App() {
       active = false;
       window.removeEventListener('agrinex-auth-changed', onAuthChanged);
     };
+  }, []);
+
+  // Handle email verification links: https://site/?verify-email=<token>
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get('verify-email');
+    if (!token) return;
+
+    url.searchParams.delete('verify-email');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    setPage('member');
+    setEmailVerifyStatus('verifying');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    void api.auth
+      .verifyEmail(token)
+      .then(async () => {
+        setEmailVerifyStatus('success');
+        const currentUser = await api.auth.me();
+        if (currentUser) setUser(currentUser);
+      })
+      .catch(() => {
+        setEmailVerifyStatus('error');
+      });
   }, []);
 
   const loadCatalog = useCallback(async () => {
@@ -193,6 +217,51 @@ export default function App() {
             </a>
             {pick(lang, ' pour les instructions de mise à jour de votre compte.', ' for instructions to update your account.', ' للحصول على تعليمات تحديث حسابك.')}
           </span>
+        </div>
+      )}
+
+      {emailVerifyStatus !== 'idle' && (
+        <div
+          className={`border-b px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm flex items-center justify-center gap-3 ${
+            emailVerifyStatus === 'success'
+              ? 'bg-[#688B44]/15 border-[#688B44]/40 text-[#0D2537]'
+              : emailVerifyStatus === 'error'
+                ? 'bg-red-50 border-red-200 text-red-800'
+                : 'bg-white border-[#C49A6C]/35 text-[#0D2537]'
+          }`}
+        >
+          <span>
+            {emailVerifyStatus === 'verifying' &&
+              pick(
+                lang,
+                'Vérification de votre adresse email en cours...',
+                'Verifying your email address...',
+                'جارٍ التحقق من بريدك الإلكتروني...'
+              )}
+            {emailVerifyStatus === 'success' &&
+              pick(
+                lang,
+                'Votre adresse email a été vérifiée avec succès. Vous pouvez utiliser toutes les fonctionnalités de votre espace membre.',
+                'Your email address has been verified successfully. You can now use all member space features.',
+                'تم التحقق من بريدك الإلكتروني بنجاح. يمكنك الآن استخدام جميع ميزات مساحة العضو.'
+              )}
+            {emailVerifyStatus === 'error' &&
+              pick(
+                lang,
+                'Le lien de vérification est invalide ou expiré. Connectez-vous à votre espace membre pour demander un nouvel email.',
+                'The verification link is invalid or expired. Sign in to your member space to request a new email.',
+                'رابط التحقق غير صالح أو منتهي الصلاحية. سجّل الدخول إلى مساحة العضو لطلب بريد جديد.'
+              )}
+          </span>
+          {emailVerifyStatus !== 'verifying' && (
+            <button
+              type="button"
+              onClick={() => setEmailVerifyStatus('idle')}
+              className="underline font-semibold shrink-0"
+            >
+              {pick(lang, 'Fermer', 'Dismiss', 'إغلاق')}
+            </button>
+          )}
         </div>
       )}
 

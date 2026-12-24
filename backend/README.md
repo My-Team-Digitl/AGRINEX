@@ -28,15 +28,33 @@ Bun loads `backend/.env` automatically and `src/index.ts` also loads it explicit
 | `PORT` | API port (default `3000`) |
 | `AUTH_SECRET` | Secret used to sign auth tokens — change in production |
 | `ADMIN_NOTIFICATION_EMAIL` | Optional admin notification recipient |
-| `EMAIL_WEBHOOK_URL` | Optional HTTPS webhook for transactional email relay (`/api/notify`) |
+| `EMAIL_PROVIDER` | Email API provider for verification emails: `resend`, `brevo`, `sendgrid`, `webhook` or `console` (default) |
+| `EMAIL_API_KEY` | API key for the chosen email provider |
+| `EMAIL_FROM` / `EMAIL_FROM_NAME` | Verified sender address and display name |
+| `EMAIL_REPLY_TO` | Optional reply-to address |
+| `APP_URL` | Public URL of the site used to build verification links (`?verify-email=...`) |
+| `EMAIL_VERIFICATION_TTL_HOURS` | Verification link lifetime in hours (default `24`, max `168`) |
+| `EMAIL_WEBHOOK_URL` | Optional HTTPS webhook for transactional email relay (`/api/notify` or `EMAIL_PROVIDER=webhook`) |
 | `CORS_ORIGIN` | Allowed browser origin (default `*`) |
+
+## Email API integration (verification emails)
+
+All email-provider code lives in **`backend/src/email/`** (see `backend/src/email/README.md`). To connect your email API, set `EMAIL_PROVIDER` and `EMAIL_API_KEY` in `backend/.env`, then set `EMAIL_FROM` and `APP_URL`.
+
+- `resend` → `https://api.resend.com/emails`
+- `brevo` → `https://api.brevo.com/v3/smtp/email`
+- `sendgrid` → `https://api.sendgrid.com/v3/mail/send`
+- `webhook` → HTTPS POST to `EMAIL_WEBHOOK_URL`
+- `console` → development mode: logs the verification link and returns it as `devUrl` outside production
+
+New accounts are created with `email_verified = FALSE`; the verification link opens the site with `?verify-email=<token>`, which calls `POST /api/auth/verify-email`. Tokens are stored hashed in `email_verification_tokens` and expire after `EMAIL_VERIFICATION_TTL_HOURS`.
 
 ## API Routes
 
 | Area | Routes |
 | --- | --- |
 | Health | `GET /api/health` |
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/forgot-password` |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `POST /api/auth/forgot-password`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification` |
 | Catalog | `GET /api/catalog` |
 | Profile | `GET/PUT /api/users/me/profile` |
 | Orders | `POST /api/orders`, `GET /api/orders/me` |

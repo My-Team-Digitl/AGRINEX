@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { Hono, type Context } from 'hono';
@@ -8,6 +7,14 @@ import { cors } from 'hono/cors';
 import { createMiddleware } from 'hono/factory';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import pg from 'pg';
+import {
+  getEmailConfig,
+  isSafeWebhookUrl,
+  normalizeEmailLanguage,
+  sendVerificationEmail,
+  type EmailDeliveryResult,
+  type EmailLanguage,
+} from './email/index.ts';
 
 // Load backend/.env regardless of the working directory (Bun also auto-loads .env)
 dotenv.config({ path: path.resolve(import.meta.dir, '..', '.env') });
@@ -318,46 +325,54 @@ function leadFromRow(row: Record<string, any>) {
   };
 }
 
-// ---------- Webhook safety helpers ----------
+// ---------- Email verification helpers ----------
 
-function isPrivateOrLocalHostname(hostname: string): boolean {
-  const lower = hostname.toLowerCase();
-  if (
-    lower === 'localhost' ||
-    lower === '127.0.0.1' ||
-    lower === '::1' ||
-    lower === '0.0.0.0' ||
-    lower.endsWith('.local') ||
-    lower.endsWith('.internal')
-  ) {
-    return true;
-  }
-  if (net.isIP(hostname)) {
-    const parts = hostname.split('.').map(Number);
-    if (parts.length === 4) {
-      const [a, b] = parts;
-      if (a === 10) return true;
-      if (a === 127) return true;
-      if (a === 169 && b === 254) return true;
-      if (a === 172 && b >= 16 && b <= 31) return true;
-      if (a === 192 && b === 168) return true;
-    }
-    if (hostname.startsWith('fe80:') || hostname.startsWith('fc') || hostname.startsWith('fd')) {
-      return true;
-    }
-  }
-  return false;
+const EMAIL_VERIFICATION_COOLDOWN_MS = 60_000;
+
+function hashVerificationToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-function isSafeWebhookUrl(rawUrl: string): boolean {
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== 'https:') return false;
-    if (isPrivateOrLocalHostname(parsed.hostname)) return false;
-    return true;
-  } catch {
-    return false;
-  }
+function createVerificationToken(): { token: string; tokenHash: string } {
+  const token = crypto.randomBytes(32).toString('base64url');
+  return { token, tokenHash: hashVerificationToken(token) };
+}
+
+function publicEmailVerification(result: EmailDeliveryResult) {
+  return {
+    sent: result.delivered,
+    provider: result.provider,
+    expiresAt: result.expiresAt,
+    ...(result.devUrl ? { devUrl: result.devUrl } : {}),
+  };
+}
+
+async function issueEmailVerification(
+  user: Pick<DbUser, 'uid' | 'email' | 'full_name'>,
+  lang: EmailLanguage
+): Promise<EmailDeliveryResult> {
+  const { token, tokenHash } = createVerificationToken();
+  const ttlHours = getEmailConfig().verificationTtlHours;
+  const expiresAt = new Date(Date.now() + ttlHours * 60 * 60 * 1000);
+
+  // Invalidate any previous pending link for this account
+  await pool.query(
+    'UPDATE email_verification_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+    [user.uid]
+  );
+  await pool.query(
+    `INSERT INTO email_verification_tokens (id, user_id, token_hash, expires_at, created_at)
+     VALUES ($1,$2,$3,$4,NOW())`,
+    [`evt_${crypto.randomUUID()}`, user.uid, tokenHash, expiresAt]
+  );
+
+  return sendVerificationEmail({
+    to: user.email,
+    name: user.full_name,
+    token,
+    lang,
+    expiresAt,
+  });
 }
 
 // ---------- Catalog upserts ----------
@@ -598,6 +613,7 @@ app.post('/api/auth/register', async (c) => {
   const email = str(body.email, 160).toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
   const fullNameInput = str(body.fullName, 140);
+  const lang = normalizeEmailLanguage(body.lang);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return c.json({ error: 'Adresse email invalide.' }, 400);
   }
@@ -613,12 +629,23 @@ app.post('/api/auth/register', async (c) => {
   const fullName = fullNameInput || email.split('@')[0];
   const result = await pool.query<DbUser>(
     `INSERT INTO users (uid, email, full_name, password_hash, email_verified, profile_type, is_admin, verified, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,TRUE,'investor',$5,$6,NOW(),NOW())
+     VALUES ($1,$2,$3,$4,FALSE,'investor',$5,$6,NOW(),NOW())
      RETURNING *`,
     [uid, email, fullName, hashPassword(password), isAdmin, isAdmin]
   );
   const user = publicUser(result.rows[0]);
-  return c.json({ token: signToken(uid), user }, 201);
+
+  let emailVerification: ReturnType<typeof publicEmailVerification> | null = null;
+  try {
+    emailVerification = publicEmailVerification(await issueEmailVerification(result.rows[0], lang));
+  } catch (error) {
+    console.error(
+      'Failed to issue verification email:',
+      error instanceof Error ? error.message : error
+    );
+  }
+
+  return c.json({ token: signToken(uid), user, emailVerification }, 201);
 });
 
 app.post('/api/auth/login', async (c) => {
@@ -638,6 +665,74 @@ app.post('/api/auth/login', async (c) => {
 
 app.get('/api/auth/me', requireAuth, (c) => {
   return c.json({ user: publicUser(getAuthUser(c)!) });
+});
+
+app.post('/api/auth/verify-email', async (c) => {
+  const body = await readBody(c);
+  const token = str(body.token, 512);
+  if (!token) {
+    return c.json({ error: 'Jeton de vérification manquant.' }, 400);
+  }
+  const tokenHash = hashVerificationToken(token);
+  const claimed = await pool.query<{ user_id: string }>(
+    `UPDATE email_verification_tokens
+     SET used_at = NOW()
+     WHERE token_hash = $1 AND used_at IS NULL AND expires_at > NOW()
+     RETURNING user_id`,
+    [tokenHash]
+  );
+  const userId = claimed.rows[0]?.user_id;
+  if (!userId) {
+    return c.json({ error: 'Lien de vérification invalide ou expiré.' }, 400);
+  }
+  const updated = await pool.query<DbUser>(
+    `UPDATE users SET email_verified = TRUE, updated_at = NOW() WHERE uid = $1 RETURNING *`,
+    [userId]
+  );
+  if (!updated.rows[0]) {
+    return c.json({ error: 'Compte introuvable.' }, 404);
+  }
+  // Invalidate any other pending verification links for this account
+  await pool.query(
+    'UPDATE email_verification_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL',
+    [userId]
+  );
+  return c.json({ ok: true, user: publicUser(updated.rows[0]) });
+});
+
+app.post('/api/auth/resend-verification', requireAuth, async (c) => {
+  const user = getAuthUser(c)!;
+  if (user.email_verified) {
+    return c.json({ error: 'Cet email est déjà vérifié.' }, 400);
+  }
+  const body = await readBody(c);
+  const lang = normalizeEmailLanguage(body.lang);
+
+  const latest = await pool.query<{ created_at: Date }>(
+    'SELECT created_at FROM email_verification_tokens WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1',
+    [user.uid]
+  );
+  const last = latest.rows[0];
+  if (last) {
+    const elapsed = Date.now() - new Date(last.created_at).getTime();
+    if (elapsed < EMAIL_VERIFICATION_COOLDOWN_MS) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((EMAIL_VERIFICATION_COOLDOWN_MS - elapsed) / 1000)
+      );
+      c.header('Retry-After', String(retryAfterSeconds));
+      return c.json(
+        {
+          error: `Veuillez patienter ${retryAfterSeconds} s avant de demander un nouvel email.`,
+          retryAfterSeconds,
+        },
+        429
+      );
+    }
+  }
+
+  const result = await issueEmailVerification(user, lang);
+  return c.json({ ok: true, emailVerification: publicEmailVerification(result) });
 });
 
 app.post('/api/auth/logout', (c) => {

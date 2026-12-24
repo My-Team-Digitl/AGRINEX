@@ -19,6 +19,19 @@ export interface AuthUser {
   isAdmin: boolean;
 }
 
+export interface EmailVerificationDelivery {
+  sent: boolean;
+  provider: string;
+  expiresAt: string;
+  /** Present only in local development when EMAIL_PROVIDER=console */
+  devUrl?: string;
+}
+
+export interface RegisterResult {
+  user: AuthUser;
+  emailVerification: EmailVerificationDelivery | null;
+}
+
 export interface BackupRecord {
   id: string;
   performedBy: string | null;
@@ -91,14 +104,40 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 
 export const api = {
   auth: {
-    async register(email: string, password: string, fullName?: string): Promise<AuthUser> {
-      const data = await request<{ token: string; user: AuthUser }>('/api/auth/register', {
+    async register(
+      email: string,
+      password: string,
+      fullName?: string,
+      lang?: string
+    ): Promise<RegisterResult> {
+      const data = await request<{
+        token: string;
+        user: AuthUser;
+        emailVerification?: EmailVerificationDelivery | null;
+      }>('/api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ email, password, fullName }),
+        body: JSON.stringify({ email, password, fullName, lang }),
       });
       setStoredToken(data.token);
       emitAuth(data.user);
+      return { user: data.user, emailVerification: data.emailVerification || null };
+    },
+    async verifyEmail(token: string): Promise<AuthUser> {
+      const data = await request<{ ok: boolean; user: AuthUser }>('/api/auth/verify-email', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
       return data.user;
+    },
+    async resendVerification(lang?: string): Promise<EmailVerificationDelivery> {
+      const data = await request<{ ok: boolean; emailVerification: EmailVerificationDelivery }>(
+        '/api/auth/resend-verification',
+        {
+          method: 'POST',
+          body: JSON.stringify({ lang }),
+        }
+      );
+      return data.emailVerification;
     },
     async login(email: string, password: string): Promise<AuthUser> {
       const data = await request<{ token: string; user: AuthUser }>('/api/auth/login', {

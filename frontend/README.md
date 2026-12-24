@@ -25,7 +25,7 @@ cp .env.example .env   # optional: fill in Google Maps key / GA ID
 | Variable | Purpose |
 | --- | --- |
 | `VITE_GOOGLE_MAPS_API_KEY` | Google Maps Platform API key, inlined at build time |
-| `VITE_GA_MEASUREMENT_ID` | Optional Google Analytics 4 measurement ID |
+| `VITE_GA_MEASUREMENT_ID` | Optional Google Analytics 4 measurement ID (`G-XXXXXXXXXX`). When set, `gtag.js` is loaded and each SPA page view is tracked automatically (`frontend/src/utils/analytics.ts`) |
 | `VITE_API_URL` | Optional absolute backend URL; empty means same-origin `/api` (dev proxy / `serve.ts` proxy) |
 | `VITE_BASE_PATH` | Base path for the built bundle (`/` default, `./` for GitHub Pages) |
 
